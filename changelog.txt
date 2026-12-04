@@ -3,6 +3,30 @@ Newest first. One entry per version number; changes that ship without a number
 bump fold into the entry above them.
 
 
+v5.3
+Simulate: a holographic projection of a whole experiment, at the scale of the nucleotides.
+
+- Every experiment card gains Simulate, on the card and in its inspector. It opens a projection
+  of the experiment as molecules rather than as cards: the duplex turning in space, the primers
+  finding their sites, an enzyme riding the backbone to its own recognition sequence and cutting
+  it, overhangs pairing, a polymerase laying down bases one at a time. A pipeline plays as one
+  run, on one clock, from the first step to the last: the molecule dissolves at each hand-off and
+  the next one fades up in its place, with nothing to click. A capsule contributes the steps
+  inside it, so what plays is the whole experiment.
+- What it plays is this workbench's own experiment: the sequences in the slots, the enzymes
+  dropped in and the products each step actually made. Any step not yet run is run first.
+- PCR, digest, Gibson, ligation, SOE, Golden Gate and PCA each have their own scene, and the
+  deck lays every step's temperature profile end to end as one trace, so the scrubber runs across
+  the whole experiment rather than one step of it. The steps are listed along the top to jump
+  between, and the projection can be turned, zoomed from the whole molecule down to lettered
+  bases, slid along the DNA, and set to follow a primer, a junction or a gap.
+- A plasmid being cut is opened at the first cut, so the pieces on stage are the pieces the
+  bench gets. A step the projector cannot draw says so in its own words rather than failing.
+- The projector is the cloning-simulation hologram, with its theme colour turned from cyan to
+  the app's purple and its two typefaces swapped for Figtree, Unbounded and JetBrains Mono. The
+  geometry, the chemistry of each reaction and the animation are unchanged.
+
+
 v5.2
 Construction files read as well as write, and three fixes to what v5.1 shipped.
 

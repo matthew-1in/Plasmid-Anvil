@@ -451,13 +451,147 @@ body.inspoff .insp,body.inspoff .rsz-r{display:none}
   .ed-find input{flex:1}
 }
 @media (prefers-reduced-motion:reduce){.lib,.insp{transition:none}}
+
+/* ---------- the hologram overlay ----------
+   The cloning-simulation hologram's own stage, in the app's typefaces and with its theme colour
+   turned from cyan to purple. Its own dark palette is kept whatever the app's theme is: a
+   projection reads as a projection only against a dark room. */
+.pa-holo{
+  --void:#07040e; --deep:#120b20; --panel:rgba(20,12,36,.84);
+  --line:rgba(167,139,250,.22); --line-strong:rgba(167,139,250,.55);
+  --holo:#a78bfa; --ink:#ece7fb; --muted:#8e86ab;
+  --new:#e4d9ff; --primer:#ff5fc4; --enzyme:#9ffbe6;
+  --A:#5df2a0; --T:#ff6f7d; --C:#5fa8ff; --G:#ffd666;
+  --hdisp:'Unbounded','Arial Black',system-ui,sans-serif;
+  --hui:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --hmono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  position:fixed;inset:0;z-index:95;display:flex;flex-direction:column;
+  background:var(--void);color:var(--ink);font-family:var(--hmono);font-size:13px;line-height:1.5;
+  color-scheme:dark;
+}
+.pa-holo[hidden]{display:none!important}
+.pa-holo *{box-sizing:border-box}
+.pa-holo button{font:inherit;color:inherit}
+.pa-holo :focus-visible{outline:2px solid var(--holo);outline-offset:2px}
+
+/* header: what is being projected, and the steps of it */
+.pa-holo .h-bar{display:flex;align-items:stretch;gap:14px;padding:0 10px 0 16px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,#140d26,#0a0616);min-height:46px}
+.pa-holo .h-id{align-self:center;display:flex;flex-direction:column;gap:1px;min-width:0;max-width:30vw;flex:none}
+.pa-holo .h-id b{font-family:var(--hdisp);font-weight:700;font-size:13px;letter-spacing:.01em;color:var(--holo);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 16px rgba(167,139,250,.45)}
+.pa-holo .h-id span{font-family:var(--hui);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pa-holo .h-tabs{display:flex;align-items:stretch;overflow-x:auto;scrollbar-width:thin;flex:1;min-width:0}
+.pa-holo .h-tab{position:relative;display:flex;gap:8px;align-items:baseline;background:transparent;border:0;
+  border-right:1px solid var(--line);padding:12px 16px 11px;cursor:pointer;white-space:nowrap;
+  font-family:var(--hui);font-weight:600;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pa-holo .h-tab:first-child{border-left:1px solid var(--line)}
+.pa-holo .h-tab .n{font-family:var(--hmono);font-weight:400;font-size:10px;letter-spacing:.06em;opacity:.75}
+.pa-holo .h-tab:hover{color:var(--ink);background:rgba(167,139,250,.06)}
+.pa-holo .h-tab.z{opacity:.45}
+.pa-holo .h-tab[aria-selected=true]{color:var(--holo);background:rgba(167,139,250,.11);text-shadow:0 0 14px rgba(167,139,250,.45);opacity:1}
+.pa-holo .h-tab[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--holo);box-shadow:0 0 12px var(--holo)}
+.pa-holo .h-x{align-self:center;flex:none;width:34px;height:34px;border:1px solid var(--line);border-radius:3px;
+  background:transparent;cursor:pointer;font-size:20px;line-height:1;color:var(--muted)}
+.pa-holo .h-x:hover{border-color:var(--line-strong);color:var(--ink);background:rgba(167,139,250,.08)}
+
+/* stage */
+.pa-holo .stage{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1}
+.pa-holo .view{position:relative;flex:1;min-height:200px;overflow:hidden}
+.pa-holo #holo{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.pa-holo #holo:active{cursor:grabbing}
+.pa-holo .scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 2px,rgba(6,2,14,.26) 2px 3px)}
+.pa-holo .hud{position:absolute;pointer-events:none}
+.pa-holo .hud>*{pointer-events:auto}
+.pa-holo .hud-phase{top:14px;left:16px;display:flex;flex-direction:column;padding:7px 12px 9px;background:rgba(12,6,22,.62);border-left:2px solid var(--holo);border-radius:0 3px 3px 0}
+.pa-holo .hud-phase .step{font-family:var(--hui);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.pa-holo .hud-phase .temp{font-family:var(--hdisp);font-weight:700;font-size:38px;line-height:1.05;color:var(--holo);text-shadow:0 0 20px rgba(167,139,250,.5);font-variant-numeric:tabular-nums}
+.pa-holo .hud-phase .temp small{font-size:17px;font-weight:500;margin-left:3px}
+.pa-holo .hud-view{top:14px;right:16px;display:flex;flex-direction:column;gap:8px;align-items:flex-end;padding:10px 12px;
+  background:var(--panel);border:1px solid var(--line);border-radius:3px;width:228px;max-width:calc(100% - 170px)}
+.pa-holo .hud-view .row{display:flex;gap:6px;align-items:center;width:100%}
+.pa-holo .cap{font-family:var(--hui);font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.pa-holo .hud-view input[type=range]{flex:1;min-width:0;accent-color:var(--holo)}
+.pa-holo .seg{display:flex;width:100%;border:1px solid var(--line);border-radius:3px;overflow:hidden}
+.pa-holo .seg button{flex:1;background:transparent;border:0;border-right:1px solid var(--line);padding:5px 4px;font-size:11px;cursor:pointer;color:var(--muted);white-space:nowrap}
+.pa-holo .seg button:last-child{border-right:0}
+.pa-holo .seg button:hover{color:var(--ink)}
+.pa-holo .seg button[aria-pressed=true]{background:rgba(167,139,250,.16);color:#fff}
+.pa-holo .hud-scale{left:16px;bottom:12px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:3px;padding:6px 9px;background:rgba(12,6,22,.62);border-radius:3px;max-width:calc(100% - 32px)}
+.pa-holo .hud-scale .bar{height:7px;border:1px solid var(--holo);border-top:0;box-shadow:0 2px 10px rgba(167,139,250,.35)}
+.pa-holo .hud-scale .lab{color:var(--holo);font-family:var(--hui);font-weight:600;letter-spacing:.06em;font-size:12px}
+.pa-holo .hud-key{right:16px;bottom:12px;display:flex;flex-direction:column;gap:5px;align-items:flex-end;font-size:11px;color:var(--muted);text-align:right;padding:6px 9px;background:rgba(12,6,22,.62);border-radius:3px}
+.pa-holo .key{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:flex-end}
+.pa-holo .key i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.pa-holo .key .ln i{height:3px;width:14px;vertical-align:3px;border-radius:2px}
+
+/* deck */
+.pa-holo .deck{display:flex;flex-direction:column;gap:9px;padding:11px 16px 13px;border-top:1px solid var(--line);background:linear-gradient(180deg,#0e0820,#060310);flex:none}
+.pa-holo .caption{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;align-items:baseline}
+.pa-holo .caption h2{margin:0;font-family:var(--hui);font-weight:700;font-size:13.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--holo)}
+.pa-holo .caption .count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pa-holo .caption p{grid-column:1/-1;margin:0;color:var(--ink);font-size:12.5px;max-width:92ch;min-height:38px}
+.pa-holo .mm{position:relative;height:38px;cursor:ew-resize;touch-action:none;user-select:none}
+.pa-holo .mm .lane{position:absolute;left:0;right:0;height:9px}
+.pa-holo .mm .lane.a{top:6px} .pa-holo .mm .lane.b{top:23px}
+.pa-holo .mm .lane::before{content:"";position:absolute;left:0;right:0;top:4px;height:1px;background:var(--holo);opacity:.55}
+.pa-holo .mm .lane.g::before{opacity:.16}
+.pa-holo .mm .lane i{position:absolute;top:2px;height:5px;border-radius:1px}
+.pa-holo .mm .new{background:var(--new);box-shadow:0 0 8px var(--new)}
+.pa-holo .mm .pr{background:transparent;border:1px solid var(--primer);min-width:4px;top:1px!important;height:7px!important}
+.pa-holo .mm .pr.on{background:var(--primer);box-shadow:0 0 8px var(--primer)}
+.pa-holo .mm .fr{top:3px!important;height:3px!important}
+.pa-holo .mm .fr.fa{background:var(--holo);box-shadow:0 0 7px rgba(167,139,250,.7)}
+.pa-holo .mm .fr.fb{background:var(--primer);box-shadow:0 0 7px rgba(255,95,196,.7)}
+.pa-holo .mm .pc{top:2px!important;height:5px!important;border-radius:1px}
+.pa-holo .mm .ov{position:absolute;top:3px;bottom:3px;border:1px solid #fff;border-radius:1px;min-width:5px;opacity:.85;pointer-events:none}
+.pa-holo .mm .ov.on{background:rgba(255,255,255,.3);box-shadow:0 0 9px rgba(255,255,255,.7)}
+.pa-holo .mm .win{position:absolute;top:0;bottom:0;border:1px solid var(--line-strong);background:rgba(167,139,250,.08);border-radius:2px;min-width:6px;pointer-events:none}
+.pa-holo .mm .end{position:absolute;top:-2px;font-size:10px;color:var(--muted);pointer-events:none;background:#0b0618;padding:0 3px}
+.pa-holo .mm .end.l{left:0} .pa-holo .mm .end.r{right:0}
+.pa-holo .prof{position:relative;height:66px;border:1px solid var(--line);border-radius:3px;overflow:hidden;cursor:pointer;touch-action:none;user-select:none;background:rgba(10,5,20,.7)}
+.pa-holo .prof.off{cursor:not-allowed;opacity:.5}
+.pa-holo .prof svg{position:absolute;inset:0;width:100%;height:100%}
+.pa-holo .prof path{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.pa-holo .prof .dim{stroke:var(--muted);opacity:.55}
+.pa-holo .prof .lit{stroke:var(--holo);filter:drop-shadow(0 0 4px rgba(167,139,250,.8))}
+.pa-holo .band{position:absolute;top:0;bottom:0;border-right:1px dashed var(--line);padding:4px 7px;font-family:var(--hui);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;display:flex;align-items:flex-end}
+.pa-holo .band:last-child{border-right:0}
+.pa-holo .band.now{color:var(--holo);background:rgba(167,139,250,.06)}
+.pa-holo .band.step{border-left:2px solid var(--line-strong)}
+.pa-holo .band.gap{border-right:0;background:repeating-linear-gradient(135deg,rgba(167,139,250,.07) 0 4px,transparent 4px 8px)}
+.pa-holo .head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 10px var(--holo);pointer-events:none}
+.pa-holo .transport{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.pa-holo .ghost{background:transparent;border:1px solid var(--line);border-radius:3px;padding:6px 10px;font-size:12px;cursor:pointer;color:var(--ink);
+  font-family:var(--hui);font-weight:600;letter-spacing:.1em;text-transform:uppercase;min-width:92px}
+.pa-holo .ghost:hover{border-color:var(--line-strong);background:rgba(167,139,250,.07)}
+.pa-holo .ghost[aria-pressed=true]{border-color:var(--holo);background:rgba(167,139,250,.14);color:#fff}
+.pa-holo .ghost:disabled{opacity:.4;cursor:not-allowed}
+.pa-holo .transport .seg{width:auto}
+.pa-holo .transport .seg button{padding:6px 10px}
+.pa-holo .transport .clock{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+@media (max-width:900px){
+  .pa-holo .h-id{max-width:40vw}
+  .pa-holo .hud-phase .temp{font-size:30px}
+  .pa-holo .hud-view{width:182px;padding:8px}
+  .pa-holo .hud-key .ln,.pa-holo .hud-key .hint{display:none}
+  .pa-holo .caption p{min-height:58px}
+  .pa-holo .ghost{min-width:0}
+}
+@media (max-width:560px){
+  .pa-holo .h-tab{padding:11px 10px;letter-spacing:.06em;font-size:11.5px}
+  .pa-holo .h-tab .n{display:none}
+  .pa-holo .hud-view .cap.wide{display:none}
+  .pa-holo .transport .clock{margin-left:0}
+}
 </style>
 
 <div id="app">
   <header class="top" id="top">
     <div class="brand">
       <img id="brandMark" alt="" aria-hidden="true">
-      <span>Plasmid&amp;Anvil</span><small>v5.2 · plasmid bench</small>
+      <span>Plasmid&amp;Anvil</span><small>v5.3 · plasmid bench</small>
     </div>
     <div class="tb">
       <button class="btn only-narrow" id="btnLib" aria-controls="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h4v14H4zM10 5h4v14h-4zM16 6l3.5-1 3 13.5-3.5.8z"/></svg><span class="tl">Library</span></button>
@@ -2595,7 +2729,8 @@ const renderConstruct=c=>c.circular?renderCircular(c):renderLinear(c);
 
 /* ---------- workbench rendering ---------- */
 const bench=$('#bench'),world=$('#world');
-const IC={circle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="7"/></svg>',line:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12h18M3 9v6M21 9v6"/></svg>',seq:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h4M10 7h4M16 7h4M4 12h4M10 12h4M16 12h4M4 17h4M10 17h4"/></svg>',grab:'<span class="obj-grab" aria-hidden="true">⋮⋮</span>'};
+const IC={circle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="7"/></svg>',line:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12h18M3 9v6M21 9v6"/></svg>',seq:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h4M10 7h4M16 7h4M4 12h4M10 12h4M16 12h4M4 17h4M10 17h4"/></svg>',grab:'<span class="obj-grab" aria-hidden="true">⋮⋮</span>',
+  holo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16"/><path d="M8.5 20c0-4.5 7-5.5 7-10.5a3.5 3.5 0 0 0-7 0c0 5 7 6 7 10.5"/></svg>'};
 const EXP_META={pcr:{label:'PCR',sub:'amplify a region',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h7l3 5 3-5h3M4 17h16"/></svg>'},
   goldengate:{label:'Golden Gate',sub:'Type IIS one-pot assembly',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="9" width="6" height="6" rx="1"/><rect x="15" y="9" width="6" height="6" rx="1"/><path d="M9 12h6"/></svg>'},
   gibson:{label:'Gibson',sub:'overlap assembly',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10a4 4 0 0 1 8 0v4M21 14a4 4 0 0 1-8 0v-4"/></svg>'},
@@ -2692,7 +2827,7 @@ function experimentObj(card){
   if(n>1||cap)h+=`<div class="exp-top"><b>${cap?'Capsule':esc(cardLabel(card))}</b><span>${cap?`${capSteps(cap).length} steps inside`:`${n} steps`}</span>
     <button class="btn icon ghost" data-flow title="${cap?'Show the steps inside this capsule':'Show how the steps feed each other'}" aria-label="${cap?'Capsule flowchart':'Step flowchart'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button></div>`;
   steps.forEach((st,i)=>h+=stepSection(st,i,n));
-  h+=`<div class="exp-ft"><button class="exp-run${ready?' ready':''}" data-run ${ready?'':'disabled'}><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Run${n>1?' all':''}</button>${n>1?'<button class="btn" data-separate title="Split this stack back into separate cards">⤫ Separate</button>':''}</div>`;
+  h+=`<div class="exp-ft"><button class="exp-run${ready?' ready':''}" data-run ${ready?'':'disabled'}><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg> Run${n>1?' all':''}</button>${holoCanRun(card)?`<button class="btn icon" data-holo title="Simulate: see this experiment as a hologram, at the scale of the nucleotides" aria-label="Simulate">${IC.holo}</button>`:''}${n>1?'<button class="btn" data-separate title="Split this stack back into separate cards">⤫ Separate</button>':''}</div>`;
   return h+'</div>';
 }
 function renderBench(){
@@ -3008,6 +3143,7 @@ bench.addEventListener('click',e=>{
   const run=e.target.closest('[data-run]');if(run){runExperiment(expCard(run.closest('[data-id]').dataset.id));return}
   const sep=e.target.closest('[data-separate]');if(sep){separateCard(expCard(sep.closest('[data-id]').dataset.id));return}
   const fl=e.target.closest('[data-flow]');if(fl){openFlowchart(fl.closest('[data-id]').dataset.id);return}
+  const hb=e.target.closest('[data-holo]');if(hb){holoOpen(expCard(hb.closest('[data-id]').dataset.id));return}
   const cl=e.target.closest('[data-clear]');if(cl){clearSlot(cl.dataset.clearstep,+cl.dataset.clear);return}
   const af=e.target.closest('[data-addfrag]');if(af){addFragSlot(af.dataset.addfrag);return}
   const ds=e.target.closest('[data-delslot]');if(ds){removeFragSlot(ds.dataset.delslotstep,+ds.dataset.delslot);return}
@@ -3188,6 +3324,49 @@ function runStep(st,card){
     return null;
   }
 }
+/* ---------- the hologram ----------
+   The projector is handed one descriptor per step: the molecules that step is actually working
+   on, as plain sequences. A capsule contributes the steps inside it, which is why running one
+   can leave a trace behind -- the inner products are swept away the moment the capsule is done,
+   so they are read out while they still exist. */
+let capTrace=null;
+function holoDesc(st){
+  const data=sl=>sl&&sl.fill?slotObjInput(sl.fill):null;
+  const key=k=>data(st.slots.find(s=>s.key===k));
+  const prod=stepProduct(st);
+  return {id:st.id,op:st.exp,name:st.name||(EXP_META[st.exp]||{}).label||st.exp,
+    enz:st.slots.filter(s=>s.accept==='enzyme'&&s.fill).map(s=>(slotData(s.fill)||{}).enzyme||s.fill.name),
+    frags:st.slots.filter(s=>isFragKey(s.key)&&s.fill).map(data).filter(Boolean),
+    fwd:key('fwd'),rev:key('rev'),tmpl:key('tmpl'),
+    sub:data(st.slots.find(s=>s.accept==='construct'&&s.fill)),
+    capName:st.capDef?st.capDef.name:null,
+    product:prod?{name:prod.name,seq:prod.seq,circular:!!prod.circular}:null};
+}
+const holoCanRun=card=>{const st=chainSteps(card);return st.length>0&&!st.some(x=>isComp(x)||isRev(x))};
+function holoOpen(card){
+  if(!card||!window.PA_HOLO){toast('The hologram is not available here.');return}
+  if(!holoCanRun(card)){toast('The hologram plays cloning steps. A computation or a reverse-engineering card has no molecules to project.');return}
+  if(!cardReady(card)){toast('Fill every input first: the hologram plays the experiment you have set up.');return}
+  const steps=chainSteps(card);
+  capTrace=[];
+  // it plays what the steps actually made, so anything not yet run is run now
+  if(steps.some(x=>!(x.products||[]).length)||steps.some(isCap))runCard(card);
+  const trace=capTrace;capTrace=null;
+  const byStep={};trace.forEach(g=>{byStep[g.forStep]=g});
+  const out=[];
+  const walk=(d,prefix)=>{
+    if(d.op==='capsule'){
+      const g=byStep[d.id],nm=d.capName||d.name||'Capsule';
+      if(!g||!g.steps.length){out.push({op:null,name:nm,label:(prefix?prefix+' · ':'')+nm});return}
+      g.steps.forEach(x=>walk(x,prefix?prefix+' · '+nm:nm));
+      return;
+    }
+    out.push({...d,label:(prefix?prefix+' · ':'')+(d.name||d.op)});
+  };
+  steps.forEach(st=>walk(holoDesc(st),''));
+  if(!PA_HOLO.open({title:cardLabel(card),steps:out}))
+    toast('There is nothing in this experiment that the hologram can draw yet.');
+}
 /* ---------- capsules on the bench ----------
    A capsule runs its own pipeline out of sight. Its steps are instantiated into a card that is
    never drawn, run in order through runStep so the chemistry is the same code the bench uses,
@@ -3230,6 +3409,7 @@ function runCapsule(st,card){
       return {name:o.name||c.name,seq:c.seq,features:clone(c.features||[]),circular:!!c.circular,
         ends:c.ends?clone(c.ends):undefined,p5:!!c.p5,p3:!!c.p3};
     });
+    if(capTrace)capTrace.push({forStep:st.id,name:def.name,steps:tmp.steps.map(holoDesc)});
     capSweep(tmp);
     (st.products||[]).forEach(pid=>{S.constructs=S.constructs.filter(c=>c.id!==pid)});
     const out=made.map((m,k)=>newConstruct({name:m.name,seq:m.seq,features:m.features,circular:m.circular,
@@ -5082,7 +5262,7 @@ function experimentInsp(card){
   ${cap?`<div class="tips"><div>A capsule runs the whole pipeline inside it in one go, and hands back only the products listed above. Use it like any other experiment card: drop something into each input and run it once. It can also go inside another capsule. Open the flowchart to see the steps, change their order, or export the drawing.</div></div>`
   :n>1?`<div class="tips"><div>Steps run in the order numbered above. A step only waits on another if one of its inputs is bound to it, so independent steps can sit side by side. Open the flowchart to see and change that. <b>Separate</b> splits the stack into one card per step.</div></div>`:`<div class="tips">${d.bio||''}</div>`}
   ${prod.length?`<div><div class="eyebrow" style="margin-bottom:6px">Products</div><div class="fl">${prod.map(c=>`<button data-prod="${c.id}"><b style="background:var(--accent)"></b><span class="nm">${esc(c.name)}</span><span class="rg">${fmt(c.seq.length)} bp</span></button>`).join('')}</div></div>`:''}
-  <div class="acts"><button class="btn ${cardReady(card)?'pri':''}" data-a="run"${cardReady(card)?'':' disabled'}>Run${n>1?' all':''}</button>${isComp(steps[0]||{})?`${(steps[0]||{}).lastResult&&(S.results||[]).some(r=>r.id===steps[0].lastResult)?'<button class="btn" data-a="result">View last result</button>':''}<button class="btn" data-a="savecomp">Save computation</button>`:cap?'<button class="btn" data-a="savecap">Save capsule</button>':`<button class="btn" data-a="save">Save ${n>1?'pipeline':'experiment'}</button>`}</div>
+  <div class="acts"><button class="btn ${cardReady(card)?'pri':''}" data-a="run"${cardReady(card)?'':' disabled'}>Run${n>1?' all':''}</button>${holoCanRun(card)?'<button class="btn" data-a="holo" title="See this experiment as a hologram, at the scale of the nucleotides">Simulate</button>':''}${isComp(steps[0]||{})?`${(steps[0]||{}).lastResult&&(S.results||[]).some(r=>r.id===steps[0].lastResult)?'<button class="btn" data-a="result">View last result</button>':''}<button class="btn" data-a="savecomp">Save computation</button>`:cap?'<button class="btn" data-a="savecap">Save capsule</button>':`<button class="btn" data-a="save">Save ${n>1?'pipeline':'experiment'}</button>`}</div>
   ${canCap?`<div class="acts"><button class="btn" data-a="makecap" title="Package these ${n} steps as one card whose inputs sit together on the front">Make a capsule</button></div>`:''}
   ${isComp(steps[0]||{})?'':`<div><div class="eyebrow" style="margin-bottom:6px">Construction file${n>1?' (all steps)':''}</div><div class="acts"><button class="btn" data-a="cf">Export</button><button class="btn" data-a="cfcopy">Copy</button></div>${cap?'<div class="acts"><button class="btn" data-a="captpl">Export capsule template</button><button class="btn" data-a="captplcopy">Copy template</button></div>':''}</div>`}
   <div class="acts">${n===1&&CAN_ADDFRAG.includes(k0)?`<button class="btn" data-a="addfrag">Add ${addSlotWord(steps[0])} slot</button>`:''}${n>1?'<button class="btn" data-a="separate">Separate steps</button>':''}<button class="btn danger" data-a="del">Remove</button></div>`;
@@ -5095,6 +5275,7 @@ function bindExperimentInsp(card){
   $$('[data-step]',insp).forEach(b=>b.onclick=()=>{const st=expById(b.dataset.step);const i=st&&st.slots.findIndex(s=>s.fill);if(st&&i>=0)selectSlot(st.id,i)});
   $$('[data-a]',insp).forEach(b=>b.onclick=async()=>{const a=b.dataset.a;
     if(a==='run')runExperiment(card);
+    if(a==='holo')holoOpen(card);
     if(a==='cf')exportCF(card);
     if(a==='cfcopy')copyCF(card);
     if(a==='separate')separateCard(card);
@@ -5564,6 +5745,7 @@ async function pageSource(){
   PA_SERVED=null;
   const doc=document.documentElement.cloneNode(true);
   ['#world','#libList','#inspIn','#toasts','#modal'].forEach(sel=>{const el=doc.querySelector(sel);if(el)el.innerHTML=''});
+  doc.querySelectorAll('.pa-holo').forEach(x=>x.remove());     // the hologram rebuilds its own stage on load
   const w=doc.querySelector('#world');if(w)w.removeAttribute('style');
   const ed=doc.querySelector('#editor');if(ed)ed.setAttribute('hidden','');
   const tr=doc.querySelector('#trash');if(tr){tr.setAttribute('hidden','');tr.removeAttribute('style')}
@@ -7027,6 +7209,2296 @@ function sangerReport(r,pick,read){
   $('#inspOpen').onclick=()=>setInspOpen(true);
   setInspOpen(LS.get('pf.insp',true)!==false);
   Store.init();FileSync.restore();
+})();
+</script>
+
+<script id="holo">
+/* ---------- the hologram ----------
+   A holographic projection of a whole pipeline at the scale of the nucleotides: every step in
+   turn, drawn as the molecules themselves rather than as a card. The projector -- the geometry,
+   the chemistry of each reaction and the animation -- is the cloning-simulation hologram, with
+   its theme colour turned from cyan to the app's purple and its two typefaces swapped for the
+   app's. What it plays is this workbench's own experiment: the sequences in the slots, the
+   enzymes dropped in, and the products each step actually made.
+
+   Everything lives in one closure. The projector has its own `revcomp`, `clamp`, `fmt`, `model`
+   and so on, and this is what keeps them clear of the workbench's; the only name it reaches out
+   for is the app's ENZYMES table, which is why its own restriction table is called RENZ. */
+window.PA_HOLO=(function(){
+'use strict';
+{const stale=document.getElementById('paHolo');if(stale)stale.remove()}
+
+/* ---- the overlay ---- */
+const HTML=`<div class="pa-holo" id="paHolo" hidden>
+  <header class="h-bar">
+    <div class="h-id"><b id="holoTitle">Experiment</b><span id="holoSub"></span></div>
+    <div class="h-tabs" id="holoTabs" role="tablist" aria-label="Steps"></div>
+    <button class="h-x" id="holoClose" title="Close the hologram (Esc)" aria-label="Close">&#215;</button>
+  </header>
+  <main class="stage">
+    <div class="view" id="view">
+      <canvas id="holo" tabindex="0" aria-label="Hologram of the experiment. Scroll to zoom, drag to rotate, shift-drag to slide along the DNA."></canvas>
+      <div class="scan"></div>
+      <div class="hud hud-phase"><span class="step" id="hudStep">Ready</span><span class="temp"><span id="hudTemp">25</span><small>&#176;C</small></span></div>
+      <div class="hud hud-view">
+        <div class="row"><span class="cap">nt</span><input type="range" id="zoom" min="0" max="1000" value="1000" aria-label="Zoom"><span class="cap" id="zoomFar">kbp</span></div>
+        <div class="seg" role="group" aria-label="Jump zoom"><button type="button" id="zNt">Nucleotides</button><button type="button" id="zFit">Fit all</button></div>
+        <div class="row"><span class="cap wide">Camera follows</span></div>
+        <div class="seg" role="group" aria-label="Camera follows" id="follow"></div>
+      </div>
+      <div class="hud hud-scale"><span class="lab" id="scaleLab">10 bp</span><span class="bar" id="scaleBar" style="width:100px"></span><span id="scaleNote">Helix level</span></div>
+      <div class="hud hud-key">
+        <span class="key"><span><i style="background:var(--A)"></i>A</span><span><i style="background:var(--T)"></i>T</span><span><i style="background:var(--C)"></i>C</span><span><i style="background:var(--G)"></i>G</span></span>
+        <span class="key" id="keyPcr"><span class="ln"><i style="background:var(--holo)"></i>template</span><span class="ln"><i style="background:var(--primer)"></i>primer</span><span class="ln"><i style="background:var(--new)"></i>new strand</span></span>
+        <span class="key" id="keyGib" hidden><span class="ln"><i style="background:var(--holo)"></i>fragment A</span><span class="ln"><i style="background:var(--primer)"></i>fragment B</span><span class="ln"><i style="background:var(--new)"></i>filled in</span></span>
+        <span class="key" id="keyLig" hidden><span class="ln"><i style="background:var(--holo)"></i>fragment A</span><span class="ln"><i style="background:var(--primer)"></i>fragment B</span><span class="ln"><i style="background:var(--new)"></i>new bond</span></span>
+        <span class="key" id="keyDig" hidden><span class="ln"><i style="background:var(--holo)"></i><i style="background:#7dffd4"></i>fragments</span></span>
+        <span class="key" id="keyGg" hidden><span class="ln"><i style="background:var(--holo)"></i><i style="background:#7dffd4"></i>parts</span><span class="ln"><i style="background:var(--new)"></i>new bond</span></span>
+        <span class="key" id="keyPca" hidden><span class="ln"><i style="background:var(--holo)"></i>top oligos</span><span class="ln"><i style="background:var(--primer)"></i>bottom oligos</span><span class="ln"><i style="background:var(--new)"></i>filled in</span></span>
+        <span class="key" id="keySoe" hidden><span class="ln"><i style="background:var(--holo)"></i>fragment A</span><span class="ln"><i style="background:var(--primer)"></i>fragment B</span><span class="ln"><i style="background:var(--new)"></i>extended</span></span>
+        <span class="hint">Scroll to zoom &#183; drag to rotate &#183; shift-drag to slide along the DNA</span>
+      </div>
+    </div>
+    <div class="deck">
+      <div class="caption" aria-live="polite"><h2 id="capTitle">Ready</h2><span class="count" id="capCount"></span><p id="capText"></p></div>
+      <div class="mm" id="mm" aria-label="Map of the molecule. Drag to move the camera along it.">
+        <div id="mmPcr"><div class="lane a"><i class="new" id="mmNewA"></i><i class="pr" id="mmRev"></i></div><div class="lane b"><i class="new" id="mmNewB"></i><i class="pr" id="mmFwd"></i></div></div>
+        <div id="mmN" hidden></div>
+        <div id="mmGib" hidden><div class="lane a g"><i class="fr fa" id="gmA"></i><i class="new" id="gmNewT"></i></div><div class="lane b g"><i class="fr fb" id="gmB"></i><i class="new" id="gmNewB"></i></div><i class="ov" id="gmOv"></i></div>
+        <div class="win" id="mmWin"></div><span class="end l">5&#8242; 1</span><span class="end r" id="mmEnd">3&#8242;</span>
+      </div>
+      <div class="prof off" id="prof" aria-label="Temperature profile. Click or drag to scrub.">
+        <div id="bands"></div>
+        <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="doneClip"><rect id="doneRect" x="0" y="0" width="0" height="100"></rect></clipPath></defs><path class="dim" id="profDim" d=""></path><path class="lit" id="profLit" d="" clip-path="url(#doneClip)"></path></svg>
+        <div class="head" id="head" style="left:0"></div>
+      </div>
+      <div class="transport">
+        <button type="button" class="ghost" id="play" disabled>Play</button>
+        <button type="button" class="ghost" id="restart" disabled>Restart</button>
+        <span class="cap">Speed</span>
+        <div class="seg" role="group" aria-label="Playback speed" id="speed">
+          <button type="button" data-s="0.25" aria-pressed="false">1/4&#215;</button>
+          <button type="button" data-s="1" aria-pressed="true">1&#215;</button>
+          <button type="button" data-s="4" aria-pressed="false">4&#215;</button>
+        </div>
+        <span class="clock" id="clock"></span>
+      </div>
+    </div>
+  </main>
+</div>`;
+document.body.insertAdjacentHTML('beforeend',HTML);
+const wrap=document.getElementById('paHolo');
+const $=id=>wrap.querySelector('#'+id);
+
+/* ---- view state ---- */
+const cv=$('holo'),ctx=cv.getContext('2d'),viewEl=$('view');
+let W=800,H=500,dpr=1;
+const cam={yaw:-0.42,pitch:0.2,z:1,zt:1,zMin:0,zMax:Math.log(40),f:0,ft:0,v:-1,vt:-1,follow:'off',touched:false};
+const sim={tau:-1,playing:false,speed:1};
+let lastAxis={x:[],y:[],i:[],n:0},tanSign=1,zbNow=1;
+let running=false,holoWhy='',scenes=[],cur=-1;
+/* The experiment is one run on one clock. runSeq is the steps that can be drawn, in order;
+   runStart is where each begins on that clock, with a short hand-off between them that the
+   stage fades through, so a pipeline plays straight down without anyone touching a tab. */
+let runSeq=[],runStart=[],runTotal=0,runT=0,runBands=[],fadeNow=1,parked=false;
+const RUN_GAP=0.8;
+
+/* ---- constants and sequence logic ---- */
+/* ============ constants ============ */
+const RISE=0.34;            // nm per base pair, B-DNA
+const HELIX=10.5;           // base pairs per turn
+const PHI=2.35;             // angular offset between the two backbones (gives major/minor groove)
+const TWO_PI=Math.PI*2;
+const FOV=22*Math.PI/180;
+const MIN_ANNEAL=10, MIN_T=40, MAX_T=20000, MAX_P=80, PPN_MAX=40;
+const MIN_OV=15, MIN_F=40, MAX_F=20000, G_GAP=12, G_CORE=12, G_SEP=1.6;
+const MAXF=64, SLOTS=MAXF*2+8;     // most pieces on stage at once, and one backbone run per strand of each
+const MAX_CUT=12, MIN_CORE=6, SOE_OV=18;
+const MAX_GG=8, MIN_PCA_OV=12, MAX_OLIGO=48, MAX_PCA=6000, OLIGO_MIN=15, OLIGO_MAX=120;   // Gibson: overlap, fragment limits, extra chew-back, core kept, fragment spacing
+const BASES='ATCG';         // code 0..3; complement is code^1
+const COMP={A:'T',T:'A',C:'G',G:'C'};
+const COL={tpl:'#a78bfa',neu:'#e4d9ff',pri:'#ff5fc4',enz:'#9ffbe6',base:['#5df2a0','#ff6f7d','#5fa8ff','#ffd666']};
+// backbone colours. 0,1,2 are the named ones every scene uses: fragment A (or template), new DNA, fragment B (or primer).
+// 3 and up are for scenes that put many pieces on stage at once.
+const KIND_COL=[COL.tpl,COL.neu,COL.pri,'#7dffd4','#ffc46b','#b6ff7a','#ff9de0','#8fb8ff'];
+const FK=[0,2,3,4,5,6,7];
+const fragKind=k=>FK[((k%FK.length)+FK.length)%FK.length];
+const SHADE=[1,0.58,0.3];
+
+const clamp=(x,a,b)=>x<a?a:x>b?b:x;
+const s01=x=>{const t=x<0?0:x>1?1:x;return t*t*(3-2*t)};
+const ss=(a,b,x)=>s01((x-a)/(b-a));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const hash=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const frac=x=>x-Math.floor(x);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let mode='pcr';             // which reaction the stage is showing: 'pcr', 'gib' or 'lig'
+
+/* ============ sequence logic: PCR ============ */
+function revcomp(s){let o='';for(let i=s.length-1;i>=0;i--)o+=COMP[s[i]];return o}
+function clean(raw){
+  const s=raw.split(/\r?\n/).filter(l=>!l.trim().startsWith('>')).join('').replace(/[\s\d]/g,'').toUpperCase();
+  const m=/[^ATCG]/.exec(s);
+  return {seq:s,bad:m?{ch:m[0],pos:m.index+1}:null};
+}
+function gcCount(s){let g=0;for(let i=0;i<s.length;i++){const c=s[i];if(c==='G'||c==='C')g++}return g}
+function tmOf(s){const n=s.length,g=gcCount(s);return n<14?2*(n-g)+4*g:64.9+41*(g-16.4)/n}
+// forward primer reads like the template; its 3' end sits at template index e-1
+function fwdSites(top,p){
+  const n=p.length,L=top.length,out=[],last=p[n-1];
+  for(let e=1;e<=L;e++){
+    if(top[e-1]!==last)continue;
+    let k=1;while(k<n&&e-1-k>=0&&top[e-1-k]===p[n-1-k])k++;
+    if(k>=MIN_ANNEAL)out.push({s:e-k,e:e,match:k,tail:n-k});
+  }
+  return out;
+}
+// reverse primer pairs with the template; its 3' end sits at template index s
+function revSites(top,p){
+  const rc=revcomp(p),n=rc.length,L=top.length,out=[];
+  for(let s=0;s<L;s++){
+    if(top[s]!==rc[0])continue;
+    let k=1;while(k<n&&s+k<L&&top[s+k]===rc[k])k++;
+    if(k>=MIN_ANNEAL)out.push({s:s,e:s+k,match:k,tail:n-k});
+  }
+  return out;
+}
+function bestSite(sites){
+  let best=0;for(const s of sites)if(s.match>best)best=s.match;
+  return sites.filter(s=>s.match===best);
+}
+function checkPrimer(P,top,isF){
+  const name=isF?'forward':'reverse',n=P.seq.length;
+  if(!n)return {err:'Enter the '+name+' primer.'};
+  if(P.bad)return {err:'“'+P.bad.ch+'” at position '+P.bad.pos+'. Use only A, T, C and G.'};
+  if(n<MIN_ANNEAL)return {err:'Too short: '+n+' nt. A primer needs at least '+MIN_ANNEAL+'.'};
+  if(n>MAX_P)return {err:'Too long: '+n+' nt. The limit is '+MAX_P+'.'};
+  if(!top)return {note:n+' nt · waiting for a valid template'};
+  const sites=isF?fwdSites(top,P.seq):revSites(top,P.seq);
+  if(!sites.length){
+    const other=isF?revSites(top,P.seq):fwdSites(top,P.seq);
+    if(other.length)return {err:isF
+      ?'This oligo pairs with the template strand itself, so it acts as a reverse primer. A forward primer must read the same as the template.'
+      :'This oligo reads the same as the template, so it acts as a forward primer. A reverse primer must be the reverse complement of the template.'};
+    return {err:'No annealing site. The last '+MIN_ANNEAL+' bases at the 3′ end must pair with the template exactly.'};
+  }
+  const c=bestSite(sites);
+  if(c.length>1)return {err:'Anneals equally well at '+c.length+' sites (starting at '+c.slice(0,4).map(x=>fmt(x.s+1)).join(', ')+(c.length>4?', …':'')+'). Lengthen it until one site is best.'};
+  const site=c[0];
+  const paired=isF?P.seq.slice(n-site.match):P.seq.slice(n-site.match);
+  const tm=tmOf(paired);
+  return {ok:true,site:site,seq:P.seq,tm:tm,
+    msg:'Anneals at '+fmt(site.s+1)+'–'+fmt(site.e)+' · '+site.match+' of '+n+' nt paired · Tm '+Math.round(tm)+' °C'+(site.tail?' · '+site.tail+'-nt 5′ tail':'')};
+}
+function analyze(tRaw,fRaw,rRaw){
+  const T=clean(tRaw),res={tpl:null,f:null,r:null,pair:null,plan:null,top:null};
+  const n=T.seq.length;
+  if(!n)res.tpl={err:'Enter a template sequence.'};
+  else if(T.bad)res.tpl={err:'“'+T.bad.ch+'” at position '+fmt(T.bad.pos)+'. Use only A, T, C and G.'};
+  else if(n<MIN_T)res.tpl={err:'Too short: '+n+' nt. The template needs at least '+MIN_T+'.'};
+  else if(n>MAX_T)res.tpl={err:'Too long: '+fmt(n)+' nt. The limit is '+fmt(MAX_T)+'.'};
+  else{res.top=T.seq;res.tpl={ok:true,msg:fmt(n)+' nt · '+Math.round(100*gcCount(T.seq)/n)+'% GC'}}
+  res.f=checkPrimer(clean(fRaw),res.top,true);
+  res.r=checkPrimer(clean(rRaw),res.top,false);
+  if(res.f.ok&&res.r.ok){
+    const a=res.f.site,b=res.r.site;
+    if(a.s>=b.e)res.pair={err:'The primers point away from each other, so nothing between them gets copied. The forward primer must sit upstream (5′) of the reverse primer.'};
+    else if(a.e>b.s)res.pair={err:'The two annealing sites overlap. Move the primers apart.'};
+    else res.plan=makePlan(res.top,res.f,res.r);
+  }
+  return res;
+}
+function codes(s){const c=new Uint8Array(s.length);for(let i=0;i<s.length;i++)c[i]=BASES.indexOf(s[i]);return c}
+function makePlan(top,f,r){
+  const L=top.length,rS=r.site.s,rE=r.site.e,fS=f.site.s,fE=f.site.e;
+  const maxExt=Math.max(1,rS,L-fE),E=clamp(4+maxExt*0.045,6,16),rate=maxExt/E;
+  const Ta=clamp(Math.round(Math.min(f.tm,r.tm)-5),45,68);
+  const ext0=14.5,ext1=ext0+E;
+  return {kind:'pcr',L:L,fS:fS,fE:fE,rS:rS,rE:rE,fTail:f.site.tail,rTail:r.site.tail,fCode:codes(f.seq),rCode:codes(r.seq),
+    Ta:Ta,E:E,rate:rate,den1:6,ann1:12.5,ext0:ext0,ext1:ext1,hold0:ext1+1.2,total:ext1+5,
+    doneA:ext0+rS/rate,doneB:ext0+(L-fE)/rate,product:rE-fS+f.site.tail+r.site.tail,newTotal:rS+(L-fE)};
+}
+function tempAt(p,t){
+  if(!p||t<=0)return 25;
+  if(p.temps){const q=p.temps;let T=q[0][1];for(let i=1;i<q.length;i++)T+=(q[i][1]-q[i-1][1])*ss(q[i-1][0],q[i][0],t);return T}
+  if(p.kind==='gib')return 25+25*ss(0,1.4,t)+(4-50)*ss(p.hold0,p.hold0+2.2,t);
+  if(p.kind==='lig')return 25+(16-25)*ss(0,1.4,t)+(65-16)*ss(p.h0,p.h0+1.6,t)+(4-65)*ss(p.hold0,p.hold0+2.2,t);
+  return 25+70*ss(0,1.4,t)+(p.Ta-95)*ss(p.den1,p.den1+1.6,t)+(72-p.Ta)*ss(p.ann1,p.ann1+1.2,t)+(4-72)*ss(p.hold0,p.hold0+2.2,t);
+}
+function suggestPrimers(top){
+  const L=top.length,n=L<80?12:L<200?18:20;
+  let f=null,r=null;
+  for(let s=Math.floor(L*0.12);s+n<=L&&!f;s++){const p=top.slice(s,s+n);if(bestSite(fwdSites(top,p)).length===1)f=p}
+  for(let e=Math.ceil(L*0.88);e-n>=0&&!r;e--){const p=revcomp(top.slice(e-n,e));if(bestSite(revSites(top,p)).length===1)r=p}
+  return f&&r?{f:f,r:r}:null;
+}
+let seed=20261116;
+function randomTemplate(n){
+  let a=seed++;const rnd=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  const ph=rnd()*6;let s='';
+  for(let i=0;i<n;i++){const gc=0.48+0.2*Math.sin(i/140+ph)+0.08*Math.sin(i/37);s+=rnd()<gc?(rnd()<0.5?'G':'C'):(rnd()<0.5?'A':'T')}
+  return s;
+}
+// pUC19 lacZα region; the template below is the strand that the M13 forward (-20) primer reads along
+const PUC19=revcomp('GTGAGCGGATAACAATTTCACACAGGAAACAGCTATGACCATGATTACGCCAAGCTTGCATGCCTGCAGGTCGACTCTAGAGGATCCCCGGGTACCGAGCTCGAATTCACTGGCCGTCGTTTTACAACGTCGTGACTGGGAAAACCCTGGCGTTACCCAACTTAATCGCCTTGCAGCACATCCCCCTTTCGCCAGC');
+const M13F='GTAAAACGACGGCCAGT',M13R='CAGGAAACAGCTATGAC';
+
+/* ============ sequence logic: Gibson ============ */
+// longest k for which the last k bases of a equal the first k bases of b
+function overlapLen(a,b){
+  const la=a.length,m=Math.min(la,b.length),last=a[la-1];
+  for(let k=m;k>=1;k--){if(b[k-1]===last&&a.endsWith(b.slice(0,k)))return k}
+  return 0;
+}
+function checkFrag(F,name){
+  const n=F.seq.length;
+  if(!n)return {err:'Enter fragment '+name+'.'};
+  if(F.bad)return {err:'“'+F.bad.ch+'” at position '+fmt(F.bad.pos)+'. Use only A, T, C and G.'};
+  if(n<MIN_F)return {err:'Too short: '+n+' nt. A fragment needs at least '+MIN_F+'.'};
+  if(n>MAX_F)return {err:'Too long: '+fmt(n)+' nt. The limit is '+fmt(MAX_F)+'.'};
+  return {ok:true,seq:F.seq,msg:fmt(n)+' bp · '+Math.round(100*gcCount(F.seq)/n)+'% GC'};
+}
+function gAnalyze(aRaw,bRaw){
+  const res={a:checkFrag(clean(aRaw),'A'),b:checkFrag(clean(bRaw),'B'),ov:null,g:null,top:null,plan:null};
+  if(!res.a.ok||!res.b.ok){res.ov={note:'Waiting for two valid fragments'};return res}
+  const a=res.a.seq,b=res.b.seq,LA=a.length,LB=b.length,N=overlapLen(a,b);
+  if(N<MIN_OV){
+    if(overlapLen(a,revcomp(b))>=MIN_OV)res.ov={err:'Fragment B is written as the opposite strand: its reverse complement starts with the end of fragment A. Reverse-complement B to line them up.'};
+    else if(overlapLen(b,a)>=MIN_OV)res.ov={err:'The end of fragment B matches the start of fragment A, so they join in the other order. Swap A and B.'};
+    else if(overlapLen(revcomp(a),b)>=MIN_OV)res.ov={err:'Fragment A is written as the opposite strand: its reverse complement ends with the start of fragment B. Enter A as its reverse complement.'};
+    else if(N>=6)res.ov={err:'Only '+N+' matching bases at the junction. The overlap needs at least '+MIN_OV+'.'};
+    else res.ov={err:'No overlap. Fragment A must end with the same '+MIN_OV+' or more bases that fragment B starts with.'};
+    return res;
+  }
+  const need=2*N+G_CORE+6,ovSeq=b.slice(0,N);
+  const info=N+' nt · Tm '+Math.round(tmOf(ovSeq))+' °C · '+(N>26?ovSeq.slice(0,12)+'…'+ovSeq.slice(N-12):ovSeq);
+  if(LA<need||LB<need){
+    const w=LA<need?'A':'B';
+    res.ov={err:'A '+N+'-nt overlap needs fragments of at least '+need+' nt, so that a double-stranded core survives the chew-back. Fragment '+w+' is '+fmt(w==='A'?LA:LB)+'.'};
+    return res;
+  }
+  const cA=Math.min(N+G_GAP,Math.floor((LA-G_CORE)/2)),cB=Math.min(N+G_GAP,Math.floor((LB-G_CORE)/2));
+  // product coordinates: fragment A covers [0,LA), fragment B covers [j0,Lp), the overlap is [j0,j1)
+  const g={LA:LA,LB:LB,N:N,Lp:LA+LB-N,j0:LA-N,j1:LA,cA:cA,cB:cB,aL:LA-cA,bR:LA-N+cB,fill:cA+cB-2*N,map:[0,LA,LA-N,LB,LA-N,N]};
+  res.g=g;res.top=a+b.slice(N);res.ov={ok:true,msg:info};res.plan=makeGPlan(g);
+  return res;
+}
+function makeGPlan(g){
+  const cMax=Math.max(g.cA,g.cB),Ec=clamp(3+cMax*0.11,5,8.5),gapMax=cMax-g.N,Ef=clamp(1.5+gapMax*0.2,2.5,5);
+  const c0=2.3,c1=c0+Ec,a0=c1+1.3,a1=a0+4,f0=a1+1.5,f1=f0+Ef,l0=f1+2.6,hold0=l0+2.2,total=l0+5.2;
+  return {kind:'gib',g:g,c0:c0,c1:c1,a0:a0,a1:a1,f0:f0,f1:f1,l0:l0,hold0:hold0,total:total,rateC:cMax/Ec,rateF:gapMax/Ef,
+    segs:[[0,a0,'Chew-back · T5 exo'],[a0,a1,'Anneal'],[a1,f1+0.5,'Fill-in · Phusion'],[f1+0.5,hold0,'Seal · Taq ligase'],[hold0,total,'Hold 4 °C']]};
+}
+
+/* ============ sequence logic: ligation ============ */
+const MIN_LF=30;
+// name, recognition site, bases of the top strand left of the cut. Every site is a palindrome, so the bottom strand is cut at the mirror position.
+const RENZ_BUILTIN=[['EcoRI','GAATTC',1],['BamHI','GGATCC',1],['BglII','AGATCT',1],['HindIII','AAGCTT',1],['XhoI','CTCGAG',1],['SalI','GTCGAC',1],
+  ['NcoI','CCATGG',1],['NdeI','CATATG',2],['XbaI','TCTAGA',1],['SpeI','ACTAGT',1],['NheI','GCTAGC',1],['NotI','GCGGCCGC',2],
+  ['PstI','CTGCAG',5],['KpnI','GGTACC',5],['SacI','GAGCTC',5],['SphI','GCATGC',5],['EcoRV','GATATC',3],['SmaI','CCCGGG',3]
+];
+function enzTable(rows){return rows.map(e=>{const n=e[1].length,c=e[2];
+  return {name:e[0],site:e[1],n:n,c:c,k:Math.abs(n-2*c),type:2*c<n?'5′':2*c>n?'3′':'blunt',
+    ov:e[1].slice(Math.min(c,n-c),Math.max(c,n-c)),cut:e[1].slice(0,c)+'^'+e[1].slice(c)}})}
+let RENZ=enzTable(RENZ_BUILTIN);
+function siteAt(seq,atEnd){
+  let best=null;
+  for(const e of RENZ)if((atEnd?seq.endsWith(e.site):seq.startsWith(e.site))&&(!best||e.n>best.n))best=e;
+  return best;
+}
+function checkCut(F,name,atEnd){
+  const n=F.seq.length;
+  if(!n)return {err:'Enter fragment '+name+'.'};
+  if(F.bad)return {err:'“'+F.bad.ch+'” at position '+fmt(F.bad.pos)+'. Use only A, T, C and G.'};
+  if(n<MIN_LF)return {err:'Too short: '+n+' nt. A fragment needs at least '+MIN_LF+'.'};
+  if(n>MAX_F)return {err:'Too long: '+fmt(n)+' nt. The limit is '+fmt(MAX_F)+'.'};
+  const e=siteAt(F.seq,atEnd);
+  if(!e){
+    const other=siteAt(F.seq,!atEnd);
+    return {err:'The top strand does not '+(atEnd?'end':'start')+' with one of the restriction sites listed below.'
+      +(other?' There is a '+other.name+' site at its other end: reverse-complement '+name+' to bring that end to the junction.':'')};
+  }
+  return {ok:true,seq:F.seq,enz:e,msg:fmt(n)+' bp · '+(atEnd?'ends':'starts')+' with '+e.name+' '+e.cut+' · '+(e.k?e.k+'-nt '+e.type+' overhang '+e.ov:'blunt end')};
+}
+function lAnalyze(aRaw,bRaw){
+  const res={a:checkCut(clean(aRaw),'A',true),b:checkCut(clean(bRaw),'B',false),jn:null,g:null,top:null,plan:null};
+  if(!res.a.ok||!res.b.ok){res.jn={note:'Waiting for two cut ends'};return res}
+  const a=res.a.seq,b=res.b.seq,ea=res.a.enz,eb=res.b.enz;
+  if(ea.type!==eb.type){
+    const st=ea.k?ea:eb;
+    res.jn={err:ea.k&&eb.k
+      ?ea.name+' leaves a '+ea.type+' overhang and '+eb.name+' a '+eb.type+' overhang. A 5′ overhang and a 3′ overhang cannot pair with each other.'
+      :'One end is blunt and the other is sticky ('+st.name+' leaves '+st.ov+'). Ligase cannot join a blunt end to an overhang.'};
+    return res;
+  }
+  if(ea.ov!==eb.ov){
+    res.jn={err:'The overhangs do not match: '+ea.name+' leaves '+ea.ov+' and '+eb.name+' leaves '+eb.ov+'. Sticky ends have to be complementary to anneal.'};
+    return res;
+  }
+  // product coordinates: the top strand is nicked between tA-1 and tA, the bottom strand between bA-1 and bA
+  const k=ea.k,tA=a.length-ea.n+ea.c,top=a.slice(0,tA)+b.slice(eb.c),L=top.length;
+  const bA=ea.type==='5′'?tA+k:ea.type==='3′'?tA-k:tA,lo=Math.min(tA,bA),hi=Math.max(tA,bA);
+  // which sites does the joined sequence carry across the junction?
+  const re=[];
+  for(const e of RENZ)for(let p=Math.max(0,hi-e.n+1);p<lo;p++)if(top.startsWith(e.site,p)){re.push(e.name);break}
+  const scar=re.length?'re-forms the '+re.join(' and ')+' site'+(re.length>1?'s':''):'is a scar that neither enzyme cuts again';
+  const g={Lp:L,tA:tA,bA:bA,lo:lo,hi:hi,k:k,type:ea.type,ov:ea.ov,re:re,scar:scar,flip:ea.type==='5′'?-1:1,map:[0,hi,lo,L-lo,lo,k]};
+  res.g=g;res.top=top;
+  res.jn={ok:true,msg:(k?'Compatible '+k+'-nt '+ea.type+' overhangs ('+ea.ov+')':'Two blunt ends, nothing to anneal')+' · the junction '+scar};
+  res.plan=makeLPlan(g);
+  return res;
+}
+function makeLPlan(g){
+  const a0=1.6,a1=a0+6.2,s1=a1+2.4,s2=s1+3.0,h0=s2+2.0,hold0=h0+3.4,total=hold0+3;
+  return {kind:'lig',g:g,a0:a0,a1:a1,s1:s1,s2:s2,h0:h0,hold0:hold0,total:total,
+    segs:[[0,a1,g.k?'Anneal 16 °C':'Ends meet 16 °C'],[a1,s1-0.3,'Ligase binds'],[s1-0.3,h0,'Seal'],[h0,hold0,'Heat-kill 65 °C'],[hold0,total,'Hold 4 °C']]};
+}
+
+/* ============ sequence logic: digest ============ */
+function allSites(seq,e){const out=[];for(let p=seq.indexOf(e.site);p>=0;p=seq.indexOf(e.site,p+1))out.push(p);return out}
+function dAnalyze(raw,sel){
+  const S0=clean(raw),res={seq:null,enz:null,g:null,top:null,plan:null,counts:{}};
+  const n=S0.seq.length;
+  if(!n)res.seq={err:'Enter a strand to cut.'};
+  else if(S0.bad)res.seq={err:'“'+S0.bad.ch+'” at position '+fmt(S0.bad.pos)+'. Use only A, T, C and G.'};
+  else if(n<MIN_F)res.seq={err:'Too short: '+n+' nt. The strand needs at least '+MIN_F+'.'};
+  else if(n>MAX_T)res.seq={err:'Too long: '+fmt(n)+' nt. The limit is '+fmt(MAX_T)+'.'};
+  else{res.top=S0.seq;res.seq={ok:true,msg:fmt(n)+' bp · '+Math.round(100*gcCount(S0.seq)/n)+'% GC'}}
+  if(!res.top){res.enz={note:'Waiting for a valid strand'};return res}
+  const L=res.top.length;
+  for(const e of RENZ)res.counts[e.name]=allSites(res.top,e).length;
+  const cuts=[];let edge=0;
+  for(const e of RENZ){
+    if(!sel.has(e.name))continue;
+    for(const p of allSites(res.top,e)){
+      const t=p+e.c,b=p+e.n-e.c;
+      if(Math.min(t,b)<MIN_CORE||Math.max(t,b)>L-MIN_CORE){edge++;continue}
+      cuts.push({name:e.name,enz:e,p:p,t:t,b:b,mid:clamp(Math.round(p+e.n/2),0,L-1)});
+    }
+  }
+  cuts.sort((a,b)=>Math.min(a.t,a.b)-Math.min(b.t,b.b));
+  if(!sel.size){res.enz={err:'Pick at least one enzyme.'};return res}
+  if(!cuts.length){res.enz={err:edge?'The only site'+(edge>1?'s sit':' sits')+' too close to an end to cut.':'None of the enzymes in the mix cuts this strand.'};return res}
+  if(cuts.length>MAX_CUT){res.enz={err:cuts.length+' cuts. The projector plays at most '+MAX_CUT+' — take an enzyme out of the mix.'};return res}
+  for(let j=1;j<cuts.length;j++){
+    const a=cuts[j-1],b=cuts[j];
+    if(Math.min(b.t,b.b)-Math.max(a.t,a.b)<MIN_CORE)return Object.assign(res,{enz:{err:'The '+a.name+' site at '+fmt(a.p+1)+' and the '+b.name+' site at '+fmt(b.p+1)+' are too close together: the piece between them would have no double-stranded core.'}});
+  }
+  const names=[...new Set(cuts.map(c=>c.name))];
+  res.enz={ok:true,msg:cuts.length+' cut'+(cuts.length>1?'s':'')+' · '+names.map(nm=>nm+' ×'+cuts.filter(c=>c.name===nm).length).join(' · ')+(edge?' · '+edge+' site'+(edge>1?'s':'')+' too near an end to cut':'')};
+  const nP=cuts.length+1,T=[0],B=[0];
+  for(const c of cuts){T.push(c.t);B.push(c.b)}
+  T.push(L);B.push(L);
+  const mid=[],len=[],lanes=[];
+  for(let k=0;k<nP;k++){
+    const lo=Math.min(T[k],B[k]),hi=Math.max(T[k+1],B[k+1]);
+    mid.push(clamp(Math.round((lo+hi)/2),0,L-1));len.push(hi-lo);
+    lanes.push({l:0,s:T[k],e:T[k+1],k:k},{l:1,s:B[k],e:B[k+1],k:k});
+  }
+  res.g={n:nP,Lp:L,T:T,B:B,cuts:cuts,mid:mid,len:len,lanes:lanes,
+    sizes:len.slice().sort((a,b)=>b-a).map(fmt).join(' / ')+' bp'};
+  res.plan=makeDPlan(res.g);
+  return res;
+}
+function makeDPlan(g){
+  const c0=3.4;
+  g.cuts.forEach((c,j)=>{c.t0=c0+1.15*hash(j+4)});
+  const s0=c0+1.6,s1=s0+5.4,k0=s1+1.5,hold0=k0+3.2,total=hold0+3.2;
+  return {kind:'dig',g:g,n:g.n,sizes:g.sizes,b0:1.0,b1:3.0,c0:c0,s0:s0,s1:s1,k0:k0,hold0:hold0,total:total,
+    temps:[[0,25],[1.4,37],[k0,37],[k0+1.7,65],[hold0,65],[hold0+1.7,4]],
+    segs:[[0,c0,'Bind · 37 °C'],[c0,s0,'Cut'],[s0,k0,'Pieces come apart'],[k0,hold0,'Heat-kill 65 °C'],[hold0,total,'Hold 4 °C']]};
+}
+
+/* ============ sequence logic: SOE ============ */
+function soeAnalyze(aRaw,bRaw){
+  const res={a:checkFrag(clean(aRaw),'A'),b:checkFrag(clean(bRaw),'B'),ov:null,g:null,top:null,plan:null};
+  if(!res.a.ok||!res.b.ok){res.ov={note:'Waiting for two valid fragments'};return res}
+  const a=res.a.seq,b=res.b.seq,LA=a.length,LB=b.length,N=overlapLen(a,b);
+  if(N<SOE_OV){
+    if(overlapLen(a,revcomp(b))>=SOE_OV)res.ov={err:'Fragment B is written as the opposite strand: its reverse complement starts with the end of fragment A. Reverse-complement B to line them up.'};
+    else if(overlapLen(b,a)>=SOE_OV)res.ov={err:'The end of fragment B matches the start of fragment A, so they splice in the other order. Swap A and B.'};
+    else if(overlapLen(revcomp(a),b)>=SOE_OV)res.ov={err:'Fragment A is written as the opposite strand: its reverse complement ends with the start of fragment B. Enter A as its reverse complement.'};
+    else if(N>=6)res.ov={err:'Only '+N+' matching bases at the junction. The shared end needs at least '+SOE_OV+' so that the two strands stay annealed at 60 °C.'};
+    else res.ov={err:'No shared end. Fragment A must end with the same '+SOE_OV+' or more bases that fragment B starts with.'};
+    return res;
+  }
+  const ovSeq=b.slice(0,N),j0=LA-N;
+  if(j0<MIN_CORE||LB-N<MIN_CORE){res.ov={err:'The overlap covers almost all of one fragment, so there is nothing left to splice on. Each fragment needs sequence of its own beyond the shared end.'};return res}
+  const g={LA:LA,LB:LB,N:N,Lp:LA+LB-N,j0:j0,j1:LA,map:[0,LA,j0,LB,j0,N]};
+  res.g=g;res.top=a+b.slice(N);
+  res.ov={ok:true,msg:N+' nt · Tm '+Math.round(tmOf(ovSeq))+' °C · '+(N>26?ovSeq.slice(0,12)+'…'+ovSeq.slice(N-12):ovSeq)};
+  res.plan=makeSPlan(g);
+  return res;
+}
+function makeSPlan(g){
+  const far=Math.max(g.j0,g.Lp-g.j1),E=clamp(3.5+far*0.03,4.5,12),rate=far/E;
+  const d0=1.3,d1=d0+4.0,a0=d1+0.5,a1=a0+4.0,e0=a1+0.9,e1=e0+E,hold0=e1+1.5,total=hold0+3.4;
+  return {kind:'soe',g:g,N:g.N,Lp:g.Lp,rate:rate,d0:d0,d1:d1,a0:a0,a1:a1,e0:e0,e1:e1,hold0:hold0,total:total,
+    temps:[[0,25],[1.3,95],[d1,95],[a0+1.3,60],[e0,60],[e0+1.3,72],[hold0,72],[hold0+1.8,4]],
+    segs:[[0,a0,'Denature 95 °C'],[a0,e0,'Anneal 60 °C'],[e0,hold0,'Extend 72 °C'],[hold0,total,'Hold 4 °C']]};
+}
+
+/* ============ sequence logic: Golden Gate ============ */
+// Type IIS enzymes cut a set distance past their site: t and b are the offsets from the end of the
+// site to the cut in the top and bottom strand, so b-t is the length of the 5′ overhang left behind.
+const T2S=[{name:'BsaI',site:'GGTCTC',t:1,b:5},{name:'BsmBI',site:'CGTCTC',t:1,b:5},{name:'BbsI',site:'GAAGAC',t:2,b:6},{name:'SapI',site:'GCTCTTC',t:1,b:4}];
+const GG_OVS=['AATG','GCTT','TACA','CCAG','GGTC','AGGT','TTCG','CATA','ACGA'];
+function ggPart(raw,e,idx){
+  const F=clean(raw),nm='Part '+(idx+1),P=F.seq,n=P.length;
+  if(F.bad)return {err:nm+': “'+F.bad.ch+'” at position '+fmt(F.bad.pos)+'. Use only A, T, C and G.'};
+  if(n<MIN_F)return {err:nm+' is too short: '+n+' nt. Each part needs at least '+MIN_F+'.'};
+  if(n>MAX_F)return {err:nm+' is too long: '+fmt(n)+' nt. The limit is '+fmt(MAX_F)+'.'};
+  const rc=revcomp(e.site),fs=[],rs=[];
+  for(let p=P.indexOf(e.site);p>=0;p=P.indexOf(e.site,p+1))fs.push(p);
+  for(let p=P.indexOf(rc);p>=0;p=P.indexOf(rc,p+1))rs.push(p);
+  if(!fs.length&&!rs.length)return {err:nm+' has no '+e.name+' site. Each part needs one at each end, pointing inward: '+e.site+' near the start and '+rc+' near the end.'};
+  if(!fs.length)return {err:nm+' has no '+e.name+' site at its start. It needs '+e.site+' there, pointing in.'};
+  if(!rs.length)return {err:nm+' has no '+e.name+' site at its end. It needs '+rc+' there, pointing in.'};
+  if(fs.length+rs.length>2)return {err:nm+' has '+(fs.length+rs.length)+' '+e.name+' sites. It needs exactly two: an extra site inside a part would be cut as well and the part would fall to pieces.'};
+  const f=fs[0],r=rs[0],sn=e.site.length,ov=e.b-e.t;
+  const tc=f+sn+e.t,bc=f+sn+e.b,rb=r-e.b,rt=r-e.t;
+  if(rt>n||rb<0)return {err:nm+': a site sits too close to the end of the line for the enzyme to cut past it.'};
+  if(rb-bc<MIN_CORE)return {err:nm+': its two sites are almost touching, so nothing would be left between them.'};
+  return {ok:true,name:nm,P:P,code:codes(P),f:f,r:r,tc:tc,bc:bc,rb:rb,rt:rt,
+    lov:P.slice(tc,bc),rov:P.slice(rb,rt),top:P.slice(tc,rb),len:rb-tc};
+}
+function ggAnalyze(raw,ename){
+  const e=T2S.find(x=>x.name===ename)||T2S[0],ov=e.b-e.t;
+  const lines=raw.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith('>'));
+  const res={parts:null,chain:null,g:null,top:null,plan:null,e:e};
+  if(lines.length<2){res.parts={err:'Enter at least two parts, one per line.'};return res}
+  if(lines.length>MAX_GG){res.parts={err:lines.length+' parts. The projector plays at most '+MAX_GG+'.'};return res}
+  const ps=[];
+  for(let i=0;i<lines.length;i++){const q=ggPart(lines[i],e,i);if(q.err){res.parts={err:q.err};return res}ps.push(q)}
+  res.parts={ok:true,msg:ps.length+' parts · '+ps.map(p=>fmt(p.len)+' bp').join(' / ')+' after the sites are cut away'};
+  const byL=new Map();
+  for(const p of ps){
+    if(byL.has(p.lov)){res.chain={err:p.name+' and '+byL.get(p.lov).name+' both start with the overhang '+p.lov+', so the order is ambiguous. Every junction needs '+ov+' bases of its own.'};return res}
+    byL.set(p.lov,p);
+  }
+  let start=ps.find(p=>!ps.some(q=>q.rov===p.lov));
+  const circular=!start;if(!start)start=ps[0];
+  const order=[start],seen=new Set([start]);
+  let cur=start;
+  while(true){
+    const nx=byL.get(cur.rov);
+    if(!nx||seen.has(nx))break;
+    order.push(nx);seen.add(nx);cur=nx;
+  }
+  if(order.length<ps.length){
+    const miss=ps.find(p=>!seen.has(p));
+    res.chain={err:miss.name+' does not join the others: nothing ends with its left overhang '+miss.lov+'.'};
+    return res;
+  }
+  if(!circular){
+    const last=order[order.length-1];
+    res.chain={ok:true,msg:'Opens at '+start.lov+' and ends at '+last.rov+' · '+(order.length-1)+' junction'+(order.length>2?'s':'')+' · '+order.slice(1).map(p=>p.lov).join(' · ')};
+  }else res.chain={ok:true,msg:'Closes into a circle · '+order.length+' junctions · '+order.map(p=>p.lov).join(' · ')};
+  // the model runs from the first part's discarded flank to the last one's, so every flank has somewhere to sit
+  const padL=order[0].P.slice(0,order[0].tc);
+  let top=padL;
+  const parts=[],mid=[],lanes=[];
+  for(const p of order){const topS=top.length;parts.push({p:p,topS:topS,topE:topS+p.len,base:topS-p.tc});top+=p.top}
+  const prodE=top.length;
+  top+=order[order.length-1].P.slice(order[order.length-1].rb);
+  const L=top.length,oT=new Int16Array(L).fill(-1),oB=new Int16Array(L).fill(-1);
+  for(let k=0;k<parts.length;k++){
+    const q=parts[k];q.botS=q.topS+ov;q.botE=q.topE+ov;
+    for(let i=Math.max(0,q.topS);i<Math.min(L,q.topE);i++)oT[i]=k;
+    for(let i=Math.max(0,q.botS);i<Math.min(L,q.botE);i++)oB[i]=k;
+    mid.push(clamp(Math.round((q.topS+q.topE)/2),0,L-1));
+    lanes.push({l:0,s:q.topS,e:q.topE,k:k},{l:1,s:q.botS,e:Math.min(L,q.botE),k:k});
+  }
+  res.g={n:parts.length,parts:parts,order:order,ov:ov,enz:e,Lp:prodE-padL.length,p0:padL.length,prodE:prodE,
+    circular:circular,mid:mid,oT:oT,oB:oB,lanes:lanes,
+    joins:parts.slice(1).map(q=>({t:q.topS,b:q.botS,ov:q.p.lov}))};
+  res.top=top;
+  res.plan=makeGgPlan(res.g);
+  return res;
+}
+function makeGgPlan(g){
+  const c0=1.6,c1=c0+2.8,a0=c1+0.4,a1=a0+3.6,l0=a1+0.5,l1=l0+2.4,h0=l1+1.3,hold0=h0+2.6,total=hold0+3.2;
+  return {kind:'gg',g:g,n:g.n,Lp:g.Lp,nj:g.joins.length,c0:c0,c1:c1,a0:a0,a1:a1,l0:l0,l1:l1,h0:h0,hold0:hold0,total:total,
+    temps:[[0,25],[1.3,37],[a0,37],[a0+1.3,16],[h0,16],[h0+1.5,60],[hold0,60],[hold0+1.6,4]],
+    segs:[[0,a0,'Cut · 37 °C'],[a0,l0,'Anneal · 16 °C'],[l0,h0,'Ligate'],[h0,hold0,'Final 60 °C'],[hold0,total,'Hold 4 °C']]};
+}
+// wrap plain sequences into parts: site, spacer, overhang, body, next overhang, spacer, site the other way round
+function ggWrap(bodies,e,circular){
+  const rc=revcomp(e.site),sp='A'.repeat(e.t),n=bodies.length,out=[];
+  for(let k=0;k<n;k++){
+    const a=GG_OVS[k%GG_OVS.length],b=GG_OVS[(circular?(k+1)%n:k+1)%GG_OVS.length];
+    out.push(e.site+sp+a+scrubSites(bodies[k],e)+b+sp+rc);
+  }
+  return out;
+}
+function scrubSites(s,e){
+  const pats=[e.site,revcomp(e.site)];let out=s;
+  for(let pass=0;pass<6;pass++){
+    let hit=false;
+    for(const pat of pats){
+      const p=out.indexOf(pat);
+      if(p<0)continue;
+      hit=true;const j=p+2,ch=out[j];
+      out=out.slice(0,j)+(ch==='A'?'C':ch==='C'?'A':ch==='G'?'T':'G')+out.slice(j+1);
+    }
+    if(!hit)break;
+  }
+  return out;
+}
+
+/* ============ sequence logic: PCA ============ */
+function pcaAnalyze(raw){
+  const lines=raw.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!l.startsWith('>'));
+  const res={oligos:null,tile:null,g:null,top:null,plan:null};
+  if(lines.length<2){res.oligos={err:'Enter at least two oligos, one per line.'};return res}
+  if(lines.length>MAX_OLIGO){res.oligos={err:lines.length+' oligos. The projector plays at most '+MAX_OLIGO+'.'};return res}
+  const os=[];
+  for(let i=0;i<lines.length;i++){
+    const F=clean(lines[i]),nm='Oligo '+(i+1);
+    if(F.bad){res.oligos={err:nm+': “'+F.bad.ch+'” at position '+fmt(F.bad.pos)+'. Use only A, T, C and G.'};return res}
+    if(F.seq.length<OLIGO_MIN){res.oligos={err:nm+' is too short: '+F.seq.length+' nt. An oligo needs at least '+OLIGO_MIN+'.'};return res}
+    if(F.seq.length>OLIGO_MAX){res.oligos={err:nm+' is too long: '+F.seq.length+' nt. The limit is '+OLIGO_MAX+'.'};return res}
+    os.push(F.seq);
+  }
+  const lens=os.map(o=>o.length);
+  res.oligos={ok:true,msg:os.length+' oligos · '+Math.min(...lens)+'–'+Math.max(...lens)+' nt'};
+  let top=os[0];
+  const pl=[{s:0,e:os[0].length,str:1,i:0}],ovs=[];
+  for(let i=1;i<os.length;i++){
+    const str=(i%2)?-1:1,rep2=str<0?revcomp(os[i]):os[i],k=overlapLen(top,rep2);
+    if(k<MIN_PCA_OV){
+      const alt=overlapLen(top,str<0?os[i]:revcomp(os[i]));
+      res.tile={err:'Oligo '+(i+1)+' does not overlap oligo '+i+' by '+MIN_PCA_OV+' nt or more'+(k?' (only '+k+')':'')+'. '+
+        (alt>=MIN_PCA_OV?'It reads as if it were on the other strand: oligos alternate strands, so every second line is written as the reverse complement.':'Each oligo has to start where the one before it ends, with an overlap in between.')};
+      return res;
+    }
+    const s=top.length-k;
+    if(i>=2&&s<pl[i-2].e){res.tile={err:'Oligo '+(i+1)+' runs back into oligo '+(i-1)+', which sits on the same strand. Two oligos on one strand must not overlap.'};return res}
+    pl.push({s:s,e:s+rep2.length,str:str,i:i});ovs.push(k);
+    top+=rep2.slice(k);
+  }
+  if(top.length>MAX_PCA){res.tile={err:'These oligos build '+fmt(top.length)+' bp. The projector plays at most '+fmt(MAX_PCA)+'.'};return res}
+  const L=top.length;
+  let fill=0;
+  for(let i=0;i<pl.length;i++){
+    const o=pl[i];
+    o.kind=o.str>0?((i>>1)%2?3:0):(((i-1)>>1)%2?6:2);
+    if(o.str>0){o.lim=i+2<pl.length?pl[i+2].s:L;if(o.lim<o.e)o.lim=o.e}
+    else{o.lim=i>=2?pl[i-2].e:0;if(o.lim>o.s)o.lim=o.s}
+    fill+=o.str>0?o.lim-o.e:o.s-o.lim;
+  }
+  const mid=pl.map(o=>clamp(Math.round((o.s+o.e)/2),0,L-1));
+  const lanes=pl.map(o=>({l:o.str>0?0:1,s:o.s,e:o.e,c:o.kind}));
+  res.tile={ok:true,msg:'Overlaps '+Math.min(...ovs)+'–'+Math.max(...ovs)+' nt · '+fmt(L)+' bp assembled · '+fmt(fill)+' bases of gap to fill'};
+  res.g={n:pl.length,o:pl,Lp:L,fill:fill,mid:mid,lanes:lanes,ovMin:Math.min(...ovs),
+    oT:new Int16Array(L),oB:new Int16Array(L),nT:new Uint8Array(L),nB:new Uint8Array(L)};
+  res.top=top;
+  res.plan=makePcaPlan(res.g);
+  return res;
+}
+function makePcaPlan(g){
+  let gap=0;for(const o of g.o)gap=Math.max(gap,o.str>0?o.lim-o.e:o.s-o.lim);
+  const E=clamp(3+gap*0.06,4,10);
+  const d0=1.2,d1=d0+3.6,a0=d1+0.4,a1=a0+3.4,e0=a1+0.7,e1=e0+E,hold0=e1+1.4,total=hold0+3.2;
+  return {kind:'pca',g:g,n:g.n,Lp:g.Lp,fill:g.fill,d0:d0,d1:d1,a0:a0,a1:a1,e0:e0,e1:e1,hold0:hold0,total:total,
+    temps:[[0,25],[1.3,95],[d1,95],[a0+1.3,60],[e0,60],[e0+1.3,72],[hold0,72],[hold0+1.8,4]],
+    segs:[[0,a0,'Denature 95 °C'],[a0,e0,'Anneal 60 °C'],[e0,hold0,'Extend 72 °C'],[hold0,total,'Hold 4 °C']]};
+}
+// oligos tiling a target: each one starts ov bases before the last one ends, alternating strands.
+// Two oligos on the same strand are 2(len-ov) apart, so with len > 2ov they leave a gap between
+// them for the polymerase to fill — which is the half of the gene nobody has to pay to synthesise.
+function designOligos(t,len,ov){
+  const L=t.length,step=len-ov,segs=[];
+  for(let s=0;s<L;s+=step){const e=Math.min(L,s+len);segs.push({s:s,e:e});if(e>=L)break}
+  const last=segs[segs.length-1];
+  if(last.e-last.s<ov+6&&segs.length>1){segs.pop();segs[segs.length-1].e=L}else last.e=L;
+  return segs.map((q,i)=>i%2?revcomp(t.slice(q.s,q.e)):t.slice(q.s,q.e));
+}
+
+
+/* ---- the 3D model of a molecule ---- */
+/* ============ 3D model of the template (PCR) or of the joined product (Gibson, ligation, SOE) ============ */
+let model=null,plan=null;
+function buildModel(top){
+  const L=top.length,code=codes(top);
+  const cx=new Float32Array(L),cy=new Float32Array(L),cz=new Float32Array(L);
+  const tx=new Float32Array(L),ty=new Float32Array(L),tz=new Float32Array(L);
+  const ux=new Float32Array(L),uy=new Float32Array(L),uz=new Float32Array(L);
+  const vx=new Float32Array(L),vy=new Float32Array(L),vz=new Float32Array(L);
+  // the helix axis wanders like a stiff polymer (persistence length of DNA is about 150 bp)
+  const amp=Math.min(1,L/500),big=Math.min(1,L/3000);
+  let x=0,y=0,z=0,sx=0,sy=0,sz=0;
+  for(let i=0;i<L;i++){
+    const yaw=amp*(0.5*Math.sin(i/95+0.7)+0.26*Math.sin(i/41+2.1))+big*0.55*Math.sin(i/420+1.0);
+    const pit=amp*0.15*Math.sin(i/63+4.0);
+    const cp=Math.cos(pit),Tx=cp*Math.cos(yaw),Ty=Math.sin(pit),Tz=cp*Math.sin(yaw);
+    cx[i]=x;cy[i]=y;cz[i]=z;tx[i]=Tx;ty[i]=Ty;tz[i]=Tz;
+    let Ux=-Ty*Tx,Uy=1-Ty*Ty,Uz=-Ty*Tz;const ul=Math.hypot(Ux,Uy,Uz);Ux/=ul;Uy/=ul;Uz/=ul;
+    ux[i]=Ux;uy[i]=Uy;uz[i]=Uz;
+    vx[i]=Ty*Uz-Tz*Uy;vy[i]=Tz*Ux-Tx*Uz;vz[i]=Tx*Uy-Ty*Ux;
+    sx+=x;sy+=y;sz+=z;x+=Tx*RISE;y+=Ty*RISE;z+=Tz*RISE;
+  }
+  sx/=L;sy/=L;sz/=L;let rb=0;
+  for(let i=0;i<L;i++){cx[i]-=sx;cy[i]-=sy;cz[i]-=sz;const d=Math.hypot(cx[i],cy[i],cz[i]);if(d>rb)rb=d}
+  // melting order: AT-rich windows and the ends open first
+  const pre=new Float32Array(L+1);for(let i=0;i<L;i++)pre[i+1]=pre[i]+(code[i]>1?1:0);
+  const win=(arr,i,h)=>{const a=Math.max(0,i-h),b=Math.min(L,i+h+1);return (arr[b]-arr[a])/(b-a)};
+  let g=new Float32Array(L),lo=1,hi=0;
+  for(let i=0;i<L;i++){g[i]=win(pre,i,12);if(g[i]<lo)lo=g[i];if(g[i]>hi)hi=g[i]}
+  const ord=new Float32Array(L),tmp=new Float32Array(L+1);
+  for(let i=0;i<L;i++){const gn=hi>lo?(g[i]-lo)/(hi-lo):0.5;tmp[i+1]=tmp[i]+Math.min(0.15+0.85*gn,Math.min(i,L-1-i)/40)}
+  for(let i=0;i<L;i++)ord[i]=win(tmp,i,9);
+  return {L:L,top:top,code:code,cx:cx,cy:cy,cz:cz,tx:tx,ty:ty,tz:tz,ux:ux,uy:uy,uz:uz,vx:vx,vy:vy,vz:vz,ord:ord,rb:rb+3,g:null};
+}
+
+
+/* ---- fit and resize ---- */
+function fitZoom(){
+  if(!model)return;
+  const fit=Math.min(18,0.96*W*RISE/(2*model.rb));
+  cam.zMin=Math.log(fit);cam.zMax=Math.max(Math.log(PPN_MAX),cam.zMin+0.2);
+  cam.zt=clamp(cam.zt,cam.zMin,cam.zMax);cam.z=clamp(cam.z,cam.zMin,cam.zMax);
+}
+function resize(){
+  const r=viewEl.getBoundingClientRect();
+  W=Math.max(200,r.width);H=Math.max(200,r.height);dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  fitZoom();
+}
+
+/* ---- renderer and HUD ---- */
+/* ============ renderer ============ */
+// per-frame parameters
+let focal,ppn,ppnm,dist,S,D,twist,kap,stride,tW,tau,tempF,pMelt,gA,gB,nA,nB,fin,annA,priAlpha,polBind,fl;
+let tgx,tgy,tgz,cyaw,syaw,cpit,spit,cxs,cys,PX,PY,PZ,EX2,EY2;
+let detail,showLetters,showHb,ri0,ri1;
+const O=new Float64Array(15);let oM=0,oW=0;
+const pOK=new Uint8Array(SLOTS),pI=new Int32Array(SLOTS),pX=new Float64Array(SLOTS),pY=new Float64Array(SLOTS),pOn=new Uint8Array(SLOTS);
+let bbP,stP,nodes,lets,hbs,labels;
+
+function proj(x,y,z){
+  const X=x-tgx,Y=y-tgy,Z=z-tgz;
+  const x1=cyaw*X+syaw*Z,z1=-syaw*X+cyaw*Z;
+  const y2=cpit*Y+spit*z1;let zc=-spit*Y+cpit*z1+dist;
+  if(zc<dist*0.12)zc=dist*0.12;
+  const k=focal/zc;PX=cxs+x1*k;PY=cys-y2*k;PZ=zc;
+}
+function meltAt(i){if(pMelt<=0)return 0;if(pMelt>=1)return 1;return s01((pMelt-model.ord[i]*0.6)/0.4)}
+function hOf(i,sg){
+  if(!plan)return 0;
+  if(sg>0)return i>=plan.rE?0:s01((i-gA-1)/8)*s01((plan.rE-0.5-i)/5);
+  return i<plan.fS?0:s01((gB-1-i)/8)*s01((i-plan.fS+0.5)/5);
+}
+// positions of both strands of one duplex at index i. sg=+1: original top strand and its new partner; sg=-1: original bottom strand and its new partner.
+// O[0..2] top-like backbone, O[3..5] its base tip, O[6..8] bottom-like backbone, O[9..11] its base tip, O[12..14] axis
+function duplex(i,sg){
+  const M=model,m=meltAt(i),h=hOf(i,sg),w=Math.max(1-m,h);
+  const th=(i-M.L*0.5)*twist+0.6;
+  const c=Math.cos(th),sn=Math.sin(th),c2=Math.cos(th+PHI),s2=Math.sin(th+PHI);
+  const Ux=M.ux[i],Uy=M.uy[i],Uz=M.uz[i],Vx=M.vx[i],Vy=M.vy[i],Vz=M.vz[i];
+  const amp=S*((1-w)*0.8*tempF+0.035),ph=i*kap;
+  const a1=sg*D*m+amp*(Math.sin(ph+1.3*tW+sg*1.1*m)+0.4*Math.sin(2.3*ph-1.7*tW+sg*2*m));
+  const a2=amp*0.8*Math.sin(0.71*ph-1.05*tW+2+sg*2.3*m);
+  const ax=M.cx[i]+Ux*a1+Vx*a2,ay=M.cy[i]+Uy*a1+Vy*a2,az=M.cz[i]+Uz*a1+Vz*a2;
+  const tu=S*(1-w+w*c),tv=S*w*sn,bu=S*(w-1+w*c2),bv=S*w*s2;
+  const t0=ax+Ux*tu+Vx*tv,t1=ay+Uy*tu+Vy*tv,t2=az+Uz*tu+Vz*tv;
+  const b0=ax+Ux*bu+Vx*bv,b1=ay+Uy*bu+Vy*bv,b2=az+Uz*bu+Vz*bv;
+  const m0=(t0+b0)*0.5,m1=(t1+b1)*0.5,m2=(t2+b2)*0.5;
+  O[0]=t0;O[1]=t1;O[2]=t2;O[3]=t0+(m0-t0)*0.8;O[4]=t1+(m1-t1)*0.8;O[5]=t2+(m2-t2)*0.8;
+  O[6]=b0;O[7]=b1;O[8]=b2;O[9]=b0+(m0-b0)*0.8;O[10]=b1+(m1-b1)*0.8;O[11]=b2+(m2-b2)*0.8;
+  O[12]=ax;O[13]=ay;O[14]=az;oM=m;oW=w;
+}
+function emit(slot,i,base,kind,zC,ext,o){
+  proj(O[o],O[o+1],O[o+2]);const X1=PX,Y1=PY,Z1=PZ;
+  proj(O[o+3],O[o+4],O[o+5]);const X2=PX,Y2=PY;EX2=X2;EY2=Y2;
+  const v=0.5-0.45*clamp((Z1-zC)/ext,-1,1)-0.3*clamp((zC-dist)/model.rb,-1,1);
+  const b=v>0.6?0:v>0.38?1:2;
+  const on=X1>-80&&X1<W+80&&Y1>-80&&Y1<H+80;
+  if(pOK[slot]&&pI[slot]===i-stride&&(on||pOn[slot])){const p=bbP[kind][b];p.moveTo(pX[slot],pY[slot]);p.lineTo(X1,Y1)}
+  pOK[slot]=1;pI[slot]=i;pX[slot]=X1;pY[slot]=Y1;pOn[slot]=on;
+  if(!on)return false;
+  const sp=stP[base][b];sp.moveTo(X1,Y1);sp.lineTo(X2,Y2);
+  if(detail){nodes.push(X1,Y1,kind,SHADE[b]);if(showLetters)lets.push(X1+(X2-X1)*0.56,Y1+(Y2-Y1)*0.56,base,SHADE[b])}
+  return true;
+}
+function hbond(x1,y1,x2,y2,base,a){
+  if(!showHb||a<=0.02)return;
+  if(base<2)hbs.push(lerp(x1,x2,0.28),lerp(y1,y2,0.28),a,lerp(x1,x2,0.72),lerp(y1,y2,0.72),a);
+  else hbs.push(lerp(x1,x2,0.18),lerp(y1,y2,0.18),a,lerp(x1,x2,0.5),lerp(y1,y2,0.5),a,lerp(x1,x2,0.82),lerp(y1,y2,0.82),a);
+}
+function strokeGlow(p,color,w,a){
+  ctx.strokeStyle=color;
+  ctx.globalAlpha=a*0.14*fl;ctx.lineWidth=w*3.4;ctx.stroke(p);
+  ctx.globalAlpha=Math.min(1,a)*fl;ctx.lineWidth=w;ctx.stroke(p);
+}
+function label(x,y,text,color,dx,dy,a){labels.push({x:x,y:y,t:text,c:color,dx:dx,dy:dy,a:a===undefined?1:a})}
+
+function drawEmitter(){
+  const ex=W/2,ey=H-Math.max(40,H*0.085),rx=Math.min(W*0.4,480),ry=rx*clamp(Math.sin(Math.abs(cam.pitch)+0.14)*0.62,0.07,0.5);
+  const g=ctx.createLinearGradient(0,ey,0,ey-H*0.82);
+  g.addColorStop(0,'rgba(167,139,250,0.17)');g.addColorStop(0.5,'rgba(167,139,250,0.045)');g.addColorStop(1,'rgba(167,139,250,0)');
+  ctx.globalAlpha=fl;ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(ex-rx*0.9,ey);ctx.lineTo(ex-rx*1.3,ey-H*0.84);ctx.lineTo(ex+rx*1.3,ey-H*0.84);ctx.lineTo(ex+rx*0.9,ey);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=COL.tpl;ctx.lineWidth=1;
+  const rings=[1,0.72,0.44,0.16];
+  for(let j=0;j<rings.length;j++){ctx.globalAlpha=(j?0.22:0.6)*fl;ctx.beginPath();ctx.ellipse(ex,ey,rx*rings[j],ry*rings[j],0,0,TWO_PI);ctx.stroke()}
+  ctx.globalAlpha=0.16*fl;ctx.beginPath();
+  for(let j=0;j<12;j++){const a=j*Math.PI/6+cam.yaw,c=Math.cos(a),s=Math.sin(a);ctx.moveTo(ex+c*rx*0.16,ey+s*ry*0.16);ctx.lineTo(ex+c*rx,ey+s*ry)}
+  ctx.stroke();
+  ctx.globalAlpha=0.5*fl;ctx.beginPath();
+  for(let j=0;j<72;j++){const a=j*Math.PI/36+cam.yaw,c=Math.cos(a),s=Math.sin(a),r1=j%6?1.025:1.06;ctx.moveTo(ex+c*rx,ey+s*ry);ctx.lineTo(ex+c*rx*r1,ey+s*ry*r1)}
+  ctx.stroke();
+  ctx.fillStyle=COL.tpl;
+  for(let j=0;j<34;j++){
+    const u=reduceMotion?hash(j+3):frac(hash(j+3)+tW*(0.03+0.05*hash(j+40)));
+    const x=ex+(hash(j+90)-0.5)*2*rx*(0.5+0.75*u),y=ey-u*H*0.78;
+    ctx.globalAlpha=(1-u)*0.5*fl;ctx.fillRect(x,y,1.4,1.4);
+  }
+}
+function blob(x,y,r,a,seedv){
+  const g=ctx.createRadialGradient(x-r*0.25,y-r*0.3,r*0.05,x,y,r*1.15);
+  g.addColorStop(0,'rgba(190,255,240,0.22)');g.addColorStop(0.7,'rgba(120,240,220,0.07)');g.addColorStop(1,'rgba(120,240,220,0)');
+  ctx.globalAlpha=a*fl;ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r*1.15,0,TWO_PI);ctx.fill();
+  const N=44,rad=q=>r*(1+0.09*Math.sin(3*q+tW*0.8+seedv)+0.05*Math.sin(5*q-tW*1.1+seedv));
+  ctx.strokeStyle=COL.enz;ctx.lineWidth=1.1;
+  const p=new Path2D();
+  for(let j=0;j<=N;j++){const q=j/N*TWO_PI,rr=rad(q);const X=x+Math.cos(q)*rr,Y=y+Math.sin(q)*rr;j?p.lineTo(X,Y):p.moveTo(X,Y)}
+  for(let m=0;m<3;m++){const cs=Math.cos(tW*0.35+seedv+m*Math.PI/3);
+    for(let j=0;j<=N;j++){const q=j/N*TWO_PI,rr=rad(q);const X=x+Math.cos(q)*rr*cs,Y=y+Math.sin(q)*rr;j?p.lineTo(X,Y):p.moveTo(X,Y)}}
+  for(let m=-1;m<=1;m+=2){const lat=m*0.55,cl=Math.cos(lat),sl=Math.sin(lat);
+    for(let j=0;j<=N;j++){const q=j/N*TWO_PI,rr=rad(q);const X=x+Math.cos(q)*rr*cl,Y=y+rr*sl+Math.sin(q)*rr*cl*0.22;j?p.lineTo(X,Y):p.moveTo(X,Y)}}
+  ctx.globalAlpha=a*0.1*fl;ctx.lineWidth=4;ctx.stroke(p);
+  ctx.globalAlpha=a*0.55*fl;ctx.lineWidth=1.1;ctx.stroke(p);
+}
+
+function drawPrimer(isF){
+  const al=priAlpha;if(al<=0.01)return;
+  const M=model,L=M.L,sg=isF?-1:1,dirS=isF?1:-1;
+  const s=isF?plan.fS:plan.rS,e=isF?plan.fE:plan.rE,tail=isF?plan.fTail:plan.rTail,pc=isF?plan.fCode:plan.rCode,n=pc.length;
+  const im=clamp(Math.round((s+e-1)/2),0,L-1);
+  duplex(im,sg);
+  const Tx=M.tx[im],Ty=M.ty[im],Tz=M.tz[im],Ux=M.ux[im],Uy=M.uy[im],Uz=M.uz[im],Vx=M.vx[im],Vy=M.vy[im],Vz=M.vz[im];
+  const ph=isF?0.4:2.6,psi=0.5*tW+ph;
+  const cu=-sg*2.6+Math.sin(0.9*tW+ph)*1.4,ct=-dirS*4+Math.cos(0.7*tW+ph)*1.4,cv2=-9;
+  const fcx=O[12]+S*(Vx*cv2+Ux*cu+Tx*ct),fcy=O[13]+S*(Vy*cv2+Uy*cu+Ty*ct),fcz=O[14]+S*(Vz*cv2+Uz*cu+Tz*ct);
+  const rc=Math.cos(psi),rs=Math.sin(psi)*0.7,ru=Math.sin(0.6*psi)*0.35;
+  const rdx=Tx*rc+Vx*rs+Ux*ru,rdy=Ty*rc+Vy*rs+Uy*ru,rdz=Tz*rc+Vz*rs+Uz*ru;
+  const tdx=Tx*-dirS*0.6+Ux*-sg*0.45+Vx*-0.65,tdy=Ty*-dirS*0.6+Uy*-sg*0.45+Vy*-0.65,tdz=Tz*-dirS*0.6+Uz*-sg*0.45+Vz*-0.65;
+  const bb=new Path2D(),st=[new Path2D(),new Path2D(),new Path2D(),new Path2D()];
+  let have=false,qx=0,qy=0,midX=0,midY=0,endX=0,endY=0,startX=0,startY=0;
+  const step=ppn<1?2:1,o=isF?0:6;
+  for(let k=0;k<n;k+=step){
+    let bx,by,bz,ex,ey,ez;
+    if(k>=tail){
+      duplex(isF?s+(k-tail):e-1-(k-tail),sg);
+      bx=O[o];by=O[o+1];bz=O[o+2];ex=O[o+3];ey=O[o+4];ez=O[o+5];
+    }else{
+      duplex(isF?s:e-1,sg);
+      const j=tail-k,wv=Math.sin(j*0.9+2*tW)*0.25,d=0.6*j,cj=Math.cos(j*0.7)*-sg*0.8,sj=Math.sin(j*0.7)*0.8;
+      bx=O[o]+S*(tdx*d+Ux*wv);by=O[o+1]+S*(tdy*d+Uy*wv);bz=O[o+2]+S*(tdz*d+Uz*wv);
+      ex=bx+S*(Ux*cj+Tx*sj);ey=by+S*(Uy*cj+Ty*sj);ez=bz+S*(Uz*cj+Tz*sj);
+    }
+    const q=(k-(n-1)/2)*0.5*dirS*S,a2=0.6*k+tW,ca=Math.cos(a2)*0.8*S,sa=Math.sin(a2)*0.8*S;
+    const fx=fcx+rdx*q,fy=fcy+rdy*q,fz=fcz+rdz*q;
+    const gx=fx+Ux*ca+Vx*sa,gy=fy+Uy*ca+Vy*sa,gz=fz+Uz*ca+Vz*sa;
+    const ez2=s01(annA*1.45-0.45*(n-1-k)/n);
+    proj(lerp(fx,bx,ez2),lerp(fy,by,ez2),lerp(fz,bz,ez2));const X1=PX,Y1=PY;
+    proj(lerp(gx,ex,ez2),lerp(gy,ey,ez2),lerp(gz,ez,ez2));
+    if(have){bb.moveTo(qx,qy);bb.lineTo(X1,Y1)}else{startX=X1;startY=Y1}
+    st[pc[k]].moveTo(X1,Y1);st[pc[k]].lineTo(PX,PY);
+    if(detail){nodes.push(X1,Y1,2,al);if(showLetters)lets.push(X1+(PX-X1)*0.56,Y1+(PY-Y1)*0.56,pc[k],al)}
+    if(Math.abs(k-(n-1)/2)<=step*0.5+0.01){midX=X1;midY=Y1}
+    have=true;qx=X1;qy=Y1;endX=X1;endY=Y1;
+  }
+  // join the primer's 3' end to the first base the polymerase added
+  if(isF){const jn=Math.ceil(plan.fE/stride)*stride;if(jn<nB&&jn<L){duplex(jn,-1);proj(O[0],O[1],O[2]);bbP[1][0].moveTo(endX,endY);bbP[1][0].lineTo(PX,PY)}}
+  else{const jn=Math.floor((plan.rS-1)/stride)*stride;if(jn>nA&&jn>=0&&plan.rS>0){duplex(jn,1);proj(O[6],O[7],O[8]);bbP[1][0].moveTo(endX,endY);bbP[1][0].lineTo(PX,PY)}}
+  ctx.lineCap='round';strokeGlow(bb,COL.pri,clamp(ppnm*0.17*S,1.6,6.5),al);
+  ctx.lineCap='butt';const sw=clamp(ppn*0.46,1,13);
+  for(let b=0;b<4;b++)strokeGlow(st[b],COL.base[b],sw,al*0.95);
+  const lx=isF?-18:18,ly=isF?26:-26;
+  label(midX,midY,isF?'Forward primer':'Reverse primer',COL.pri,lx,ly,al);
+  if(ppn>=6){label(startX,startY,'5′',COL.pri,isF?-12:12,isF?12:-12,al);label(endX,endY,'3′',COL.pri,isF?12:-12,isF?12:-12,al*(1-ss(plan.ext0,plan.ext0+0.6,tau)))}
+}
+function drawPol(isA){
+  if(polBind<=0.01)return;
+  const done=isA?plan.doneA:plan.doneB,dep=ss(done+0.2,done+1.7,tau),al=polBind*(1-dep);if(al<=0.01)return;
+  const M=model,L=M.L,sg=isA?1:-1;
+  const idx=isA?clamp(nA+0.5,0,Math.max(0,plan.rS-1)):clamp(nB-0.5,Math.min(L-1,plan.fE),L-1);
+  const i0=Math.floor(idx),i1=Math.min(L-1,i0+1),fr=idx-i0;
+  duplex(i0,sg);let ax=O[12],ay=O[13],az=O[14];
+  duplex(i1,sg);ax=lerp(ax,O[12],fr);ay=lerp(ay,O[13],fr);az=lerp(az,O[14],fr);
+  const off=S*((1-polBind)*12+dep*15),ou=-sg*0.35+dep*0.5;
+  proj(ax+(-M.vx[i0]+M.ux[i0]*ou)*off,ay+(-M.vy[i0]+M.uy[i0]*ou)*off,az+(-M.vz[i0]+M.uz[i0]*ou)*off);
+  const r=clamp(2.3*S*focal/PZ,7,0.34*Math.min(W,H));
+  blob(PX,PY,r,al,isA?0:3);
+  label(PX+r*0.7*(isA?-1:1),PY-r*0.72*sg,'Taq polymerase',COL.enz,isA?-16:16,-14*sg,al);
+}
+function drawDntp(x,y,x2,y2,base,a,r,pp,col){
+  ctx.globalAlpha=a*0.9*fl;ctx.strokeStyle=COL.base[base];ctx.lineWidth=clamp(ppn*0.46,1,13);ctx.lineCap='butt';
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke();
+  ctx.fillStyle=col||COL.neu;ctx.beginPath();ctx.arc(x,y,r,0,TWO_PI);ctx.fill();
+  if(pp>0.02){ // the triphosphate that is cleaved on incorporation
+    const dx=x-x2,dy=y-y2,l=Math.hypot(dx,dy)||1;ctx.globalAlpha=a*pp*fl;ctx.fillStyle='#ffffff';
+    for(let j=1;j<=3;j++){ctx.beginPath();ctx.arc(x+dx/l*r*1.9*j,y+dy/l*r*1.9*j,r*0.5,0,TWO_PI);ctx.fill()}
+  }
+}
+function drawIncoming(isA,nodeR){
+  const M=model,L=M.L,cnt=Math.min(12,Math.max(1,0.5*plan.rate)),sg=isA?1:-1,o=isA?6:0;
+  const lo=isA?Math.max(0,Math.ceil(nA-cnt)):Math.max(plan.fE,Math.ceil(nB));
+  const hi=isA?Math.min(plan.rS-1,Math.floor(nA)):Math.min(L-1,Math.floor(nB+cnt));
+  for(let i=lo;i<=hi;i++){
+    const u=isA?1-(nA-i)/cnt:1-(i-nB)/cnt;if(u<=0||u>1)continue;
+    duplex(i,sg);
+    const k=(1-s01(u));const kk=k*k*S*(8+4*hash(i+0.5));
+    const h1=hash(i+11)-0.5,h2=hash(i+23)-0.5,h3=0.55+0.45*hash(i+37);
+    const dx=(-M.vx[i]*h3+M.ux[i]*h1*1.5+M.tx[i]*h2*1.6)*kk,dy=(-M.vy[i]*h3+M.uy[i]*h1*1.5+M.ty[i]*h2*1.6)*kk,dz=(-M.vz[i]*h3+M.uz[i]*h1*1.5+M.tz[i]*h2*1.6)*kk;
+    proj(O[o]+dx,O[o+1]+dy,O[o+2]+dz);const X1=PX,Y1=PY;
+    proj(O[o+3]+dx,O[o+4]+dy,O[o+5]+dz);
+    const base=isA?M.code[i]^1:M.code[i];
+    drawDntp(X1,Y1,PX,PY,base,s01(u*3),nodeR,1-s01(u*1.3-0.25));
+    if(showLetters)lets.push(X1+(PX-X1)*0.56,Y1+(PY-Y1)*0.56,base,s01(u*3));
+  }
+}
+function drawFreePool(nodeR,only){
+  const a0=ss(0,1,tau)*ss(3.5,7,ppn)*0.4;if(a0<=0.01)return;
+  const need=1.3*Math.max(W,H)/ppnm,B=Math.pow(2,Math.ceil(Math.log2(need)));
+  const rx=cyaw,rz=syaw,ux_=-spit*syaw,uy_=cpit,uz_=spit*cyaw;
+  for(let j=0;j<72;j++){
+    const dr=reduceMotion?0:tW;
+    let x=(hash(j+1)+dr*0.012*(hash(j+5)-0.5))*B-tgx,y=(hash(j+77)+dr*0.012*(hash(j+9)-0.5))*B-tgy,z=hash(j+191)*B-tgz;
+    x-=B*Math.round(x/B);y-=B*Math.round(y/B);z-=B*Math.round(z/B);
+    const depth=-spit*y+cpit*(-syaw*x+cyaw*z);if(Math.abs(depth)>B*0.3)continue;
+    const wx=tgx+x,wy=tgy+y,wz=tgz+z,base=only===undefined?j&3:only,ang=hash(j+300)*TWO_PI+dr*0.4,len=0.75*S;
+    proj(wx,wy,wz);const X1=PX,Y1=PY;if(X1<-30||X1>W+30||Y1<-30||Y1>H+30)continue;
+    proj(wx+(rx*Math.cos(ang)+ux_*Math.sin(ang))*len,wy+uy_*Math.sin(ang)*len,wz+(rz*Math.cos(ang)+uz_*Math.sin(ang))*len);
+    drawDntp(X1,Y1,PX,PY,base,a0*(1-Math.abs(depth)/(B*0.3)),nodeR*0.9,1);
+  }
+}
+
+/* ---------- shared scene steps ---------- */
+function beginPaths(){
+  const L=model.L;
+  let i0=0,i1=L-1;
+  if(zbNow<=0.001){const half=Math.hypot(W,H)*0.62/ppn+18;i0=Math.max(0,Math.floor(cam.f-half));i1=Math.min(L-1,Math.ceil(cam.f+half))}
+  ri0=Math.ceil(i0/stride)*stride;ri1=i1;
+  bbP=[];for(let k=0;k<KIND_COL.length;k++)bbP.push([new Path2D(),new Path2D(),new Path2D()]);
+  stP=[];for(let b=0;b<4;b++)stP.push([new Path2D(),new Path2D(),new Path2D()]);
+  nodes=[];lets=[];hbs=[];labels=[];pOK.fill(0);
+  lastAxis.n=0;
+}
+// direction of the axis on screen at the focus, for panning
+function axisDir(){
+  const M=model,L=M.L,a=clamp(Math.round(cam.f)-2,0,L-1),b=clamp(Math.round(cam.f)+2,0,L-1);
+  proj(M.cx[a],M.cy[a],M.cz[a]);const xa=PX;proj(M.cx[b],M.cy[b],M.cz[b]);tanSign=PX>=xa?1:-1;
+}
+function paintStrands(nodeR){
+  const bw=clamp(ppnm*0.16*S,1.3,6),sw=clamp(ppn*stride*0.44,0.9,13),sa=ppn<1.5?0.7:0.95;
+  ctx.lineCap='round';
+  for(let k=0;k<KIND_COL.length;k++)for(let b=0;b<3;b++)strokeGlow(bbP[k][b],KIND_COL[k],bw,SHADE[b]);
+  ctx.lineCap='butt';
+  for(let c=0;c<4;c++)for(let b=0;b<3;b++)strokeGlow(stP[c][b],COL.base[c],sw,SHADE[b]*sa);
+  if(detail){
+    for(let j=0;j<nodes.length;j+=4){
+      ctx.fillStyle=KIND_COL[nodes[j+2]];const a=nodes[j+3];
+      ctx.globalAlpha=a*0.16*fl;ctx.beginPath();ctx.arc(nodes[j],nodes[j+1],nodeR*2.3,0,TWO_PI);ctx.fill();
+      ctx.globalAlpha=a*fl;ctx.beginPath();ctx.arc(nodes[j],nodes[j+1],nodeR,0,TWO_PI);ctx.fill();
+    }
+  }
+  if(showHb){
+    const hr=clamp(ppnm*0.02,0.9,2.3);ctx.fillStyle='#ffffff';
+    for(let j=0;j<hbs.length;j+=3){ctx.globalAlpha=hbs[j+2]*0.8*fl;ctx.beginPath();ctx.arc(hbs[j],hbs[j+1],hr,0,TWO_PI);ctx.fill()}
+  }
+  return bw;
+}
+
+/* ---------- PCR scene ---------- */
+function scenePcr(){
+  const M=model,L=M.L,p=plan,zb=zbNow;
+  const f0=clamp(Math.floor(cam.f),0,L-1);
+  // simulation state at time tau (everything below is a pure function of tau)
+  const T=tempAt(p,tau);tempF=0.55+0.45*clamp((T-25)/70,0,1);
+  pMelt=ss(0.9,5.6,tau);
+  {// once the strands sit too far apart to share the screen, ride with one of them
+    const half=3.4*S*meltAt(f0),kv=clamp(1-(H*0.2)/(half*ppnm+1e-6),0,1)*(1-zb),o=cam.v*half*kv;
+    tgx+=M.ux[f0]*o;tgy+=M.uy[f0]*o;tgz+=M.uz[f0]*o}
+  priAlpha=p?ss(5.0,6.4,tau):0;annA=clamp((tau-7.2)/3.4,0,1);polBind=p?ss(12.7,14.3,tau):0;
+  if(p){
+    const windU=ss(10.6,12.3,tau),ex=Math.max(0,tau-p.ext0)*p.rate;
+    nA=Math.max(-14,p.rS-1-ex);nB=Math.min(L+14,p.fE+ex);
+    gA=tau<10.6?L+100:tau<p.ext0?lerp(p.rE+2,p.rS-1,windU):nA;
+    gB=tau<10.6?-100:tau<p.ext0?lerp(p.fS-2,p.fE,windU):nB;
+    fin=ss(p.ext1+0.4,p.ext1+3.4,tau);
+  }else{nA=-99;nB=L+99;gA=L+100;gB=-100;fin=0}
+  D=3.4*S*(1+0.3*fin);
+  beginPaths();
+  const i0=ri0,i1=ri1,ax=lastAxis;
+  for(let i=i0;i<=i1;i+=stride){
+    proj(M.cx[i],M.cy[i],M.cz[i]);const zC=PZ;
+    ax.x[ax.n]=PX;ax.y[ax.n]=PY;ax.i[ax.n]=i;ax.n++;
+    const c=M.code[i];
+    duplex(i,1);const mi=oM,ext=S+D*mi;
+    const v0=emit(0,i,c,0,zC,ext,0),ax0=EX2,ay0=EY2;
+    if(p&&i<p.rS&&i>nA){if(emit(1,i,c^1,1,zC,ext,6)&&v0)hbond(ax0,ay0,EX2,EY2,c,1)}
+    duplex(i,-1);
+    const v2=emit(2,i,c^1,0,zC,ext,6),bx0=EX2,by0=EY2;
+    if(mi<0.4&&v0&&v2)hbond(ax0,ay0,bx0,by0,c,1-ss(0,0.4,mi));
+    if(p&&i>=p.fE&&i<nB){if(emit(3,i,c,1,zC,ext,0)&&v2)hbond(bx0,by0,EX2,EY2,c,1)}
+  }
+  axisDir();
+  const nodeR=clamp(ppnm*0.085,2.2,7.5);
+  if(p){drawPrimer(true);drawPrimer(false)}
+  paintStrands(nodeR);
+  if(p&&tau>p.ext0&&ppn>=4){if(nA>-1)drawIncoming(true,nodeR);if(nB<L)drawIncoming(false,nodeR)}
+  drawFreePool(nodeR);
+  if(p){drawPol(true);drawPol(false)}
+  // strand end marks and product labels
+  const endMark=(i,sg,o,text,dx,dy)=>{if(i<i0-stride||i>i1+stride)return;duplex(i,sg);proj(O[o],O[o+1],O[o+2]);if(PX>-10&&PX<W+10&&PY>-10&&PY<H+10)label(PX,PY,text,COL.tpl,dx,dy,0.9)};
+  endMark(0,1,0,'5′',-14*tanSign,-12);endMark(L-1,1,0,'3′',14*tanSign,-12);
+  endMark(0,-1,6,'3′',-14*tanSign,13);endMark(L-1,-1,6,'5′',14*tanSign,13);
+  if(p&&fin>0.05){
+    const ia=clamp(Math.round(zb>0.5?p.rE*0.5:cam.f),0,Math.max(0,p.rE-1)),ib=clamp(Math.round(zb>0.5?(p.fS+L)*0.5:cam.f),p.fS,L-1);
+    duplex(ia,1);proj(O[12],O[13],O[14]);label(PX,PY-(S*ppnm*1.2+6),'Product 1 · original + new strand',COL.neu,0,-20,fin);
+    duplex(ib,-1);proj(O[12],O[13],O[14]);label(PX,PY+(S*ppnm*1.2+6),'Product 2 · original + new strand',COL.neu,0,22,fin);
+  }
+}
+
+/* ---------- Gibson scene ---------- */
+// per-frame state, all pure functions of tau
+let gChA=0,gChB=0,gOnA=0,gOnB=0,gSep=1,gApp=0,gZip=0,gFT=0,gFB=0,gHeal=0;
+const nOff=new Float64Array(MAXF*3);   // world-space offset of each piece on stage
+function zipAt(i){const g=model.g;return s01(gZip*1.5-0.5*(i-g.j0)/g.N)}
+// like duplex(), for one of the two fragments (fr 0 = A, 1 = B) at product index i.
+// s is how single-stranded the fragment is there: 1 where the exonuclease has removed the partner strand and nothing has paired with it yet.
+function gDup(i,fr){
+  const M=model,g=M.g;let s=0;
+  if(fr===0){
+    if(gChA>0){
+      const sl=s01((gChA+1.5-i)/5);
+      let sr=s01((i-(g.LA-gChA)+2.5)/5);
+      if(sr>0){
+        const paired=Math.max(zipAt(i)*s01((i-g.j0+2.5)/5),gFB>0?s01((i-(g.j0-gFB)+1.5)/4)*s01(gFB/2):0);
+        sr*=(1-paired)*(1-gHeal);
+      }
+      s=Math.max(sl,sr)*gOnA;
+    }
+  }else if(gChB>0){
+    let sl=s01((g.j0+gChB+1.5-i)/5);
+    if(sl>0){
+      const paired=Math.max(zipAt(i)*s01((g.j1-i+1.5)/5),gFT>0?s01((g.j1+gFT-i+0.5)/4)*s01(gFT/2):0);
+      sl*=(1-paired)*(1-gHeal);
+    }
+    const sr=s01((i-(g.Lp-gChB)+2.5)/5);
+    s=Math.max(sl,sr)*gOnB;
+  }
+  fragPos(i,fr,s);
+}
+// where both strands of fragment fr sit at product index i, given how single-stranded (s) the fragment is there
+function fragPos(i,fr,s){
+  const M=model,w=1-0.62*s,q=(fr&1?-1:1)*gSep,k=fr*3;
+  const th=(i-M.L*0.5)*twist+0.6;
+  const c=Math.cos(th),sn=Math.sin(th),c2=Math.cos(th+PHI),s2=Math.sin(th+PHI);
+  const Ux=M.ux[i],Uy=M.uy[i],Uz=M.uz[i],Vx=M.vx[i],Vy=M.vy[i],Vz=M.vz[i];
+  const amp=S*(s*0.62*tempF+0.035),ph=i*kap;
+  const a1=amp*(Math.sin(ph+1.3*tW+1.1*q)+0.4*Math.sin(2.3*ph-1.7*tW+2*q));
+  const a2=amp*0.8*Math.sin(0.71*ph-1.05*tW+2+2.3*q);
+  const ax=M.cx[i]+Ux*a1+Vx*a2+nOff[k],ay=M.cy[i]+Uy*a1+Vy*a2+nOff[k+1],az=M.cz[i]+Uz*a1+Vz*a2+nOff[k+2];
+  const tu=S*(1-w+w*c),tv=S*w*sn,bu=S*(w-1+w*c2),bv=S*w*s2;
+  const t0=ax+Ux*tu+Vx*tv,t1=ay+Uy*tu+Vy*tv,t2=az+Uz*tu+Vz*tv;
+  const b0=ax+Ux*bu+Vx*bv,b1=ay+Uy*bu+Vy*bv,b2=az+Uz*bu+Vz*bv;
+  const m0=(t0+b0)*0.5,m1=(t1+b1)*0.5,m2=(t2+b2)*0.5;
+  O[0]=t0;O[1]=t1;O[2]=t2;O[3]=t0+(m0-t0)*0.8;O[4]=t1+(m1-t1)*0.8;O[5]=t2+(m2-t2)*0.8;
+  O[6]=b0;O[7]=b1;O[8]=b2;O[9]=b0+(m0-b0)*0.8;O[10]=b1+(m1-b1)*0.8;O[11]=b2+(m2-b2)*0.8;
+  O[12]=ax;O[13]=ay;O[14]=az;oW=w;
+}
+let fDup=gDup;             // the piece geometry of the scene being drawn
+function nDup(i,fr,s){fragPos(i,fr,s||0)}
+// loose pieces float around their own place on the finished molecule, and settle onto it as amt falls to 0
+function cloudPieces(n,mid,amt){
+  const M=model,r0=(0.2*H/ppnm)*amt,bob=reduceMotion?0:0.25*S*amt;
+  for(let k=0;k<n;k++){
+    const m=mid[k],a=k*2.3999+0.6,r=r0*(0.45+0.95*Math.sqrt(((k*5)%(n||1))/(n||1)));
+    const cu=Math.cos(a)*r+bob*Math.sin(0.6*tW+k*1.7),cv=Math.sin(a)*r+bob*Math.cos(0.5*tW+k*2.3),ct=r0*0.5*(hash(k+19)-0.5);
+    nOff[k*3]=M.ux[m]*cu+M.vx[m]*cv+M.tx[m]*ct;nOff[k*3+1]=M.uy[m]*cu+M.vy[m]*cv+M.ty[m]*ct;nOff[k*3+2]=M.uz[m]*cu+M.vz[m]*cv+M.tz[m]*ct;
+  }
+}
+// pieces of one cut molecule slide apart along it, far enough to stay visible at any zoom
+function partPieces(n,mid,sep){
+  const M=model,gap=Math.max(5*RISE,26/ppnm)*sep,pu=Math.max(3*RISE,15/ppnm)*sep;
+  const bob=reduceMotion?0:0.2*S*sep;
+  for(let k=0;k<n;k++){
+    const m=mid[k],d=gap*(k-(n-1)/2),u=pu*((k&1)?1:-1)+bob*Math.sin(0.6*tW+k*1.7),v=bob*Math.cos(0.5*tW+k*2.3);
+    nOff[k*3]=M.tx[m]*d+M.ux[m]*u+M.vx[m]*v;nOff[k*3+1]=M.ty[m]*d+M.uy[m]*u+M.vy[m]*v;nOff[k*3+2]=M.tz[m]*d+M.uz[m]*u+M.vz[m]*v;
+  }
+}
+function gPoint(i,fr,o){fDup(i,fr);proj(O[o],O[o+1],O[o+2])}
+// the two fragments hang apart, one above the other with their matching ends lined up, until annealing brings them into register.
+// flip=1 puts A on top, flip=-1 puts B on top, whichever lets the overhangs face each other.
+function placeFragments(jm,flip){
+  const M=model,Ux=M.ux[jm],Uy=M.uy[jm],Uz=M.uz[jm],Tx=M.tx[jm],Ty=M.ty[jm],Tz=M.tz[jm],Vx=M.vx[jm],Vy=M.vy[jm],Vz=M.vz[jm];
+  const bob=reduceMotion?0:0.26*S*gSep;
+  for(let fr=0;fr<2;fr++){
+    const s0=fr?-1:1,sg=s0*flip,ph=fr*2.1;
+    const du=sg*G_SEP*S*gSep+bob*Math.sin(0.6*tW+ph),dt=-s0*0.85*S*gSep+bob*Math.cos(0.43*tW+ph),dv=bob*0.8*Math.sin(0.5*tW+1+ph);
+    nOff[fr*3]=Ux*du+Tx*dt+Vx*dv;nOff[fr*3+1]=Uy*du+Ty*dt+Vy*dv;nOff[fr*3+2]=Uz*du+Tz*dt+Vz*dv;
+  }
+  // once the fragments sit too far apart to share the screen, ride with one of them
+  const half=G_SEP*S*gSep,kv=clamp(1-(H*0.2)/(half*ppnm+1e-6),0,1)*(1-zbNow),o=cam.v*half*kv;
+  tgx+=Ux*o;tgy+=Uy*o;tgz+=Uz*o;
+}
+function gSeg(path,i1,fr1,i2,fr2,o){gPoint(i1,fr1,o);const x=PX,y=PY;gPoint(i2,fr2,o);path.moveTo(x,y);path.lineTo(PX,PY)}
+// an enzyme riding on fragment fr at (fractional) index idx
+function gEnz(idx,fr,lo,hi,bind,dep,lx,ly,text,seedv,rs){
+  const al=bind*(1-dep);if(al<=0.01)return;
+  const M=model;idx=clamp(idx,lo,hi);
+  const i0=clamp(Math.floor(idx),lo,hi),i1=Math.min(hi,i0+1),f=idx-i0;
+  fDup(i0,fr);let ax=O[12],ay=O[13],az=O[14];
+  fDup(i1,fr);ax=lerp(ax,O[12],f);ay=lerp(ay,O[13],f);az=lerp(az,O[14],f);
+  const off=S*((1-bind)*12+dep*15),ou=ly*(0.35+dep*0.5);
+  proj(ax+(-M.vx[i0]+M.ux[i0]*ou)*off,ay+(-M.vy[i0]+M.uy[i0]*ou)*off,az+(-M.vz[i0]+M.uz[i0]*ou)*off);
+  const r=clamp(rs*S*focal/PZ,7,0.34*Math.min(W,H));
+  blob(PX,PY,r,al,seedv);
+  label(PX+r*0.7*lx,PY-r*0.72*ly,text,COL.enz,16*lx,-14*ly,al);
+}
+// nucleotides the exonuclease has just cut loose, drifting away from a 5' end
+function gOutgoing(fr,left,nT,ch,cnt,fade,nodeR){
+  const M=model,g=M.g,x0=fr?g.j0:0,x1=fr?g.Lp:g.LA,o=left?0:6,col=fr?COL.pri:COL.tpl;
+  const lo=left?Math.max(x0,x0+nT-Math.ceil(cnt)):x1-nT;
+  const hi=left?x0+nT-1:Math.min(x1-1,x1-nT+Math.ceil(cnt));
+  for(let i=lo;i<=hi;i++){
+    const u=(left?(x0+ch)-i-1:i-(x1-ch))/cnt+0.02;if(u<=0||u>=1)continue;
+    gDup(i,fr);
+    const kk=S*u*(3.5+5*hash(i+0.5)),h1=hash(i+11)-0.5,h2=0.5+0.9*hash(i+23),h3=0.3+0.5*hash(i+37),td=left?-h2:h2;
+    const dx=(-M.vx[i]*h3+M.ux[i]*h1*1.6+M.tx[i]*td)*kk,dy=(-M.vy[i]*h3+M.uy[i]*h1*1.6+M.ty[i]*td)*kk,dz=(-M.vz[i]*h3+M.uz[i]*h1*1.6+M.tz[i]*td)*kk;
+    proj(O[o]+dx,O[o+1]+dy,O[o+2]+dz);const X1=PX,Y1=PY;
+    proj(O[o+3]+dx,O[o+4]+dy,O[o+5]+dz);
+    const base=left?M.code[i]:M.code[i]^1,a=(1-u)*fade;
+    drawDntp(X1,Y1,PX,PY,base,a,nodeR,0,col);
+    if(showLetters)lets.push(X1+(PX-X1)*0.56,Y1+(PY-Y1)*0.56,base,a);
+  }
+}
+// dNTPs arriving to fill the gap on the top strand (moving right) or the bottom strand (moving left)
+function gIncoming(isTop,nodeR){
+  const M=model,g=M.g,cnt=Math.min(12,Math.max(1.6,0.6*plan.rateF)),o=isTop?0:6;
+  const fT=g.j1+gFT,fB=g.j0-1-gFB;
+  const lo=isTop?Math.max(g.j1,Math.ceil(fT)):Math.max(g.aL,Math.ceil(fB-cnt));
+  const hi=isTop?Math.min(g.bR-1,Math.floor(fT+cnt)):Math.min(g.j0-1,Math.floor(fB));
+  for(let i=lo;i<=hi;i++){
+    const u=isTop?1-(i-fT)/cnt:1-(fB-i)/cnt;if(u<=0||u>1)continue;
+    gDup(i,isTop?1:0);
+    const k=(1-s01(u));const kk=k*k*S*(8+4*hash(i+0.5));
+    const h1=hash(i+11)-0.5,h2=hash(i+23)-0.5,h3=0.55+0.45*hash(i+37);
+    const dx=(-M.vx[i]*h3+M.ux[i]*h1*1.5+M.tx[i]*h2*1.6)*kk,dy=(-M.vy[i]*h3+M.uy[i]*h1*1.5+M.ty[i]*h2*1.6)*kk,dz=(-M.vz[i]*h3+M.uz[i]*h1*1.5+M.tz[i]*h2*1.6)*kk;
+    proj(O[o]+dx,O[o+1]+dy,O[o+2]+dz);const X1=PX,Y1=PY;
+    proj(O[o+3]+dx,O[o+4]+dy,O[o+5]+dz);
+    const base=isTop?M.code[i]:M.code[i]^1;
+    drawDntp(X1,Y1,PX,PY,base,s01(u*3),nodeR,1-s01(u*1.3-0.25));
+    if(showLetters)lets.push(X1+(PX-X1)*0.56,Y1+(PY-Y1)*0.56,base,s01(u*3));
+  }
+}
+function sceneGib(){
+  const M=model,L=M.L,g=M.g,p=plan,zb=zbNow;fDup=gDup;
+  const T=tempAt(p,tau);tempF=0.55+0.45*clamp((T-25)/70,0,1);
+  let chew=0,fill=0,seal=0;gApp=0;gZip=0;fin=0;
+  if(p){
+    chew=clamp((tau-p.c0)/(p.c1-p.c0),0,1);
+    gApp=ss(p.a0,p.a0+2.2,tau);gZip=clamp((tau-p.a0-1.5)/(p.a1-p.a0-1.7),0,1);
+    fill=clamp((tau-p.f0)/(p.f1-p.f0),0,1);
+    seal=ss(p.l0,p.l0+0.45,tau);fin=ss(p.l0+0.8,p.l0+3.2,tau);
+  }
+  gChA=g.cA*chew;gChB=g.cB*chew;gOnA=s01(gChA/3);gOnB=s01(gChB/3);gSep=1-gApp;gHeal=seal;
+  gFT=(g.cB-g.N)*fill;gFB=(g.cA-g.N)*fill;
+  const nTa=Math.floor(gChA+1e-6),nTb=Math.floor(gChB+1e-6);
+  D=G_SEP*S;
+  const jm=clamp(Math.round((g.j0+g.j1-1)/2),0,L-1);
+  placeFragments(jm,1);
+  beginPaths();
+  const i0=ri0,i1=ri1,ax=lastAxis,ext=S+G_SEP*S*gSep;
+  for(let i=i0;i<=i1;i+=stride){
+    proj(M.cx[i],M.cy[i],M.cz[i]);const zC=PZ;
+    ax.x[ax.n]=PX;ax.y[ax.n]=PY;ax.i[ax.n]=i;ax.n++;
+    const c=M.code[i];
+    let aTop=false,atx=0,aty=0;
+    if(i<g.LA){
+      gDup(i,0);
+      if(i>=nTa){aTop=emit(0,i,c,0,zC,ext,0);atx=EX2;aty=EY2}
+      if(i<g.LA-nTa){if(emit(1,i,c^1,0,zC,ext,6)&&aTop)hbond(atx,aty,EX2,EY2,c,1)}
+      else if(i<g.j0&&i>g.j0-1-gFB){if(emit(5,i,c^1,1,zC,ext,6)&&aTop)hbond(atx,aty,EX2,EY2,c,1)}
+    }
+    if(i>=g.j0){
+      gDup(i,1);
+      let bBot=false,bbx=0,bby=0;
+      if(i<g.Lp-nTb){bBot=emit(3,i,c^1,2,zC,ext,6);bbx=EX2;bby=EY2}
+      if(i>=g.j0+nTb){if(emit(2,i,c,2,zC,ext,0)&&bBot)hbond(EX2,EY2,bbx,bby,c,1)}
+      else if(i>=g.j1&&i<g.j1+gFT){if(emit(4,i,c,1,zC,ext,0)&&bBot)hbond(EX2,EY2,bbx,bby,c,1)}
+      else if(i<g.j1&&aTop&&bBot&&gApp>0.5)hbond(atx,aty,bbx,bby,c,zipAt(i)*gApp);
+    }
+  }
+  axisDir();
+  const nodeR=clamp(ppnm*0.085,2.2,7.5);
+  // joins that the per-strand loop cannot make: each 3' end to its first new base, and the two nicks once ligase has sealed them
+  const up=x=>Math.ceil(x/stride)*stride;
+  const nTop=up(g.bR),nBot=up(g.aL),nick=new Path2D();
+  if(gFT>0){const n1=up(g.j1);if(n1<g.j1+gFT)gSeg(bbP[1][0],n1-stride,0,n1,1,0)}
+  if(gFB>0){const n1=up(g.j0)-stride;if(n1>g.j0-1-gFB&&n1>=0)gSeg(bbP[1][0],n1,0,n1+stride,1,6)}
+  if(seal>0.01&&nTop<L&&nBot-stride>=0){
+    gSeg(nick,nTop-stride,nTop-stride<g.j1?0:1,nTop,1,0);
+    gSeg(nick,nBot-stride,0,nBot,nBot<g.j0?0:1,6);
+  }
+  const bw=paintStrands(nodeR);
+  if(seal>0.01){ctx.lineCap='round';strokeGlow(nick,COL.neu,bw,seal)}
+  if(p&&ppn>=4){
+    if(chew>0){
+      const cnt=clamp(p.rateC*0.9,2,10),fade=1-ss(p.c1,p.c1+0.7,tau);
+      if(fade>0.01){gOutgoing(0,true,nTa,gChA,cnt,fade,nodeR);gOutgoing(0,false,nTa,gChA,cnt,fade,nodeR);gOutgoing(1,true,nTb,gChB,cnt,fade,nodeR);gOutgoing(1,false,nTb,gChB,cnt,fade,nodeR)}
+    }
+    if(fill>0&&fill<1){gIncoming(true,nodeR);gIncoming(false,nodeR)}
+  }
+  drawFreePool(nodeR);
+  // where the two nicks are (or were)
+  gPoint(g.bR-1,1,0);let ntx=PX,nty=PY;gPoint(g.bR,1,0);ntx=(ntx+PX)/2;nty=(nty+PY)/2;
+  gPoint(g.aL-1,0,6);let nbx=PX,nby=PY;gPoint(g.aL,0,6);nbx=(nbx+PX)/2;nby=(nby+PY)/2;
+  if(p){
+    const xb=ss(0.7,p.c0-0.2,tau),xd=ss(p.c1+0.15,p.c1+1.2,tau);
+    gEnz(gChA-0.5,0,0,g.cA,xb,xd,-1,1,'T5 exonuclease',0,1.9);
+    gEnz(g.LA-gChA-0.5,0,g.aL-1,g.LA-1,xb,xd,1,1,'T5 exonuclease',1.7,1.9);
+    gEnz(g.j0+gChB-0.5,1,g.j0,g.bR,xb,xd,-1,-1,'T5 exonuclease',3.1,1.9);
+    gEnz(g.Lp-gChB-0.5,1,g.Lp-g.cB-1,g.Lp-1,xb,xd,1,-1,'T5 exonuclease',4.4,1.9);
+    const pb=ss(p.a1-0.4,p.f0-0.1,tau),pd=ss(p.f1+0.15,p.f1+1.3,tau);
+    gEnz(g.j1+gFT-0.5,1,g.j1-1,g.bR-1,pb,pd,1,1,'Phusion polymerase',0,2.3);
+    gEnz(g.j0-gFB-0.5,0,g.aL,g.j0,pb,pd,-1,-1,'Phusion polymerase',3,2.3);
+    const lb=ss(p.f1+0.9,p.f1+2.1,tau),ld=ss(p.l0+0.7,p.l0+1.9,tau);
+    gEnz(g.bR-0.5,1,g.bR-1,g.bR,lb,ld,1,1,'Taq ligase',1.2,2);
+    gEnz(g.aL-0.5,0,g.aL-1,g.aL,lb,ld,-1,-1,'Taq ligase',5,2);
+    // a flash where each nick closes
+    const fa=ss(p.l0,p.l0+0.2,tau)*(1-ss(p.l0+0.3,p.l0+1.5,tau));
+    if(fa>0.01){
+      const r=clamp(1.7*S*ppnm,12,70);
+      for(let k=0;k<2;k++){const x=k?nbx:ntx,y=k?nby:nty,gr=ctx.createRadialGradient(x,y,0,x,y,r);
+        gr.addColorStop(0,'rgba(255,255,255,0.9)');gr.addColorStop(0.25,'rgba(228,217,255,0.45)');gr.addColorStop(1,'rgba(228,217,255,0)');
+        ctx.globalAlpha=fa*fl;ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,r,0,TWO_PI);ctx.fill()}
+    }
+    if(ppn>=5){const na=ss(p.f1,p.f1+0.5,tau)*(1-seal);label(ntx,nty,'nick',  '#ffffff',-14,-26,na);label(nbx,nby,'nick','#ffffff',14,26,na)}
+  }
+  // strand end marks: the outer ends stay, the ones at the junction fade as they are extended or sealed
+  const mark=(i,fr,o,text,dx,dy,a)=>{if(a<=0.03||i<i0-stride||i>i1+stride)return;gPoint(i,fr,o);if(PX>-10&&PX<W+10&&PY>-10&&PY<H+10)label(PX,PY,text,fr?COL.pri:COL.tpl,dx,dy,a)};
+  const inA=p?0.9*(1-ss(p.f0,p.f0+0.6,tau)):0.9,inS=0.9*(1-seal),t=tanSign;
+  mark(nTa,0,0,'5′',-14*t,-12,0.9);mark(0,0,6,'3′',-14*t,13,0.9);
+  mark(g.LA-1,0,0,'3′',14*t,-12,inA);mark(g.LA-1-nTa,0,6,'5′',14*t,13,inS);
+  mark(g.j0+nTb,1,0,'5′',-14*t,-12,inS);mark(g.j0,1,6,'3′',-14*t,13,inA);
+  mark(L-1,1,0,'3′',14*t,-12,0.9);mark(L-1-nTb,1,6,'5′',14*t,13,0.9);
+  // names
+  const lift=S*ppnm*1.2+6,q=0.24*W/ppn;
+  const ia=clamp(Math.round(zb>0.5?g.LA*0.5:cam.f-q),0,g.LA-1),ib=clamp(Math.round(zb>0.5?(g.j0+L)*0.5:cam.f+q),g.j0,L-1);
+  gPoint(ia,0,12);label(PX,PY-lift,'Fragment A',COL.tpl,0,-20,1-fin);
+  gPoint(ib,1,12);label(PX,PY+lift,'Fragment B',COL.pri,0,22,1-fin);
+  if(gApp<0.98){
+    gPoint(jm,0,12);const xa=PX,ya=PY;gPoint(jm,1,12);
+    const room=clamp((Math.hypot(PX-xa,PY-ya)-lift*2-26)/30,0,1);
+    label((xa+PX)/2,(ya+PY)/2,g.N+'-nt overlap','#ffffff',0,0,(1-gApp)*0.85*room);
+  }
+  if(fin>0.05){
+    const ic=clamp(Math.round(zb>0.5?jm:cam.f),0,L-1);
+    gPoint(ic,0,12);label(PX,PY-lift,'Assembled product · seamless junction',COL.neu,0,-20,fin);
+  }
+}
+
+/* ---------- ligation scene ---------- */
+let lPair=0,lSeal1=0,lSeal2=0;
+// like gDup(): only the overhang is single-stranded, and only until it has paired with the other fragment's overhang
+function lDup(i,fr){
+  const g=model.g;
+  fragPos(i,fr,g.k&&lPair<1?(1-lPair)*s01((i-g.lo+1.5)/2)*s01((g.hi-i+0.5)/2):0);
+}
+function flash(x,y,a){
+  if(a<=0.01)return;
+  const r=clamp(1.7*S*ppnm,12,70),gr=ctx.createRadialGradient(x,y,0,x,y,r);
+  gr.addColorStop(0,'rgba(255,255,255,0.9)');gr.addColorStop(0.25,'rgba(228,217,255,0.45)');gr.addColorStop(1,'rgba(228,217,255,0)');
+  ctx.globalAlpha=a*fl;ctx.fillStyle=gr;ctx.beginPath();ctx.arc(x,y,r,0,TWO_PI);ctx.fill();
+}
+// the AMP that ligase lets go of as the bond forms
+function ampOut(x,y,u,dir){
+  if(u<=0||u>=1||ppn<4)return;
+  const X=x+dir*(22+70*u),Y=y-dir*(28+60*u),a=1-u;
+  ctx.globalAlpha=a*fl;ctx.strokeStyle=COL.base[0];ctx.lineWidth=3;ctx.lineCap='butt';ctx.beginPath();ctx.moveTo(X+3,Y);ctx.lineTo(X+13,Y);ctx.stroke();
+  ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(X,Y,3,0,TWO_PI);ctx.fill();
+  label(X+13,Y,'AMP','#ffffff',8,0,a);
+}
+function sceneLig(){
+  const M=model,L=M.L,g=M.g,p=plan,zb=zbNow,tA=g.tA,bA=g.bA,f=g.flip;fDup=lDup;
+  const T=tempAt(p,tau);tempF=0.55+0.45*clamp((T-25)/70,0,1);
+  gApp=0;lPair=0;lSeal1=0;lSeal2=0;fin=0;
+  if(p){
+    const a=p.a0;
+    // the ends meet, drift apart once and meet again: a few base pairs (or none) do not hold them for long
+    gApp=ss(a,a+2.2,tau)-0.5*ss(a+3.1,a+3.9,tau)*(1-ss(a+4.5,a+5.5,tau));
+    lPair=g.k?clamp(ss(a+1.7,a+2.5,tau)-ss(a+2.9,a+3.4,tau)+ss(a+5.1,a+5.9,tau),0,1):0;
+    lSeal1=ss(p.s1,p.s1+0.45,tau);lSeal2=ss(p.s2,p.s2+0.45,tau);fin=ss(p.s2+0.8,p.s2+2.8,tau);
+  }
+  gSep=1-gApp;D=G_SEP*S;
+  const jm=clamp(Math.round((g.lo+g.hi-1)/2),0,L-1);
+  placeFragments(jm,f);
+  beginPaths();
+  const i0=ri0,i1=ri1,ax=lastAxis,ext=S+G_SEP*S*gSep;
+  for(let i=i0;i<=i1;i+=stride){
+    proj(M.cx[i],M.cy[i],M.cz[i]);const zC=PZ;
+    ax.x[ax.n]=PX;ax.y[ax.n]=PY;ax.i[ax.n]=i;ax.n++;
+    const c=M.code[i];
+    let aT=false,aB=false,atx=0,aty=0,abx=0,aby=0;
+    if(i<g.hi){
+      lDup(i,0);
+      if(i<tA){aT=emit(0,i,c,0,zC,ext,0);atx=EX2;aty=EY2}
+      if(i<bA){aB=emit(1,i,c^1,0,zC,ext,6);abx=EX2;aby=EY2}
+      if(aT&&aB)hbond(atx,aty,abx,aby,c,1);
+    }
+    if(i>=g.lo){
+      lDup(i,1);
+      let bT=false,bB=false,btx=0,bty=0,bbx=0,bby=0;
+      if(i>=tA){bT=emit(2,i,c,2,zC,ext,0);btx=EX2;bty=EY2}
+      if(i>=bA){bB=emit(3,i,c^1,2,zC,ext,6);bbx=EX2;bby=EY2}
+      if(bT&&bB)hbond(btx,bty,bbx,bby,c,1);
+      else if(lPair>0.02&&gApp>0.5){
+        if(aT&&bB)hbond(atx,aty,bbx,bby,c,lPair);          // 3′ overhangs: A's top strand pairs with B's bottom strand
+        else if(aB&&bT)hbond(btx,bty,abx,aby,c,lPair);     // 5′ overhangs: B's top strand pairs with A's bottom strand
+      }
+    }
+  }
+  axisDir();
+  const nodeR=clamp(ppnm*0.085,2.2,7.5);
+  // the two new phosphodiester bonds
+  const up=x=>Math.ceil(x/stride)*stride,nT=up(tA),nB=up(bA),k1=new Path2D(),k2=new Path2D();
+  if(lSeal1>0.01&&nT<L&&nT-stride>=0)gSeg(k1,nT-stride,0,nT,1,0);
+  if(lSeal2>0.01&&nB<L&&nB-stride>=0)gSeg(k2,nB-stride,0,nB,1,6);
+  const bw=paintStrands(nodeR);
+  ctx.lineCap='round';
+  if(lSeal1>0.01)strokeGlow(k1,COL.neu,bw,lSeal1);
+  if(lSeal2>0.01)strokeGlow(k2,COL.neu,bw,lSeal2);
+  drawFreePool(nodeR,0);                        // free ATP
+  // where the two nicks are (or were)
+  gPoint(tA-1,0,0);let ntx=PX,nty=PY;gPoint(tA,1,0);ntx=(ntx+PX)/2;nty=(nty+PY)/2;
+  gPoint(bA-1,0,6);let nbx=PX,nby=PY;gPoint(bA,1,6);nbx=(nbx+PX)/2;nby=(nby+PY)/2;
+  if(p){
+    // one ligase per nick: the first seals the top strand and leaves, the second seals the bottom strand and stays until the heat step
+    const b1=ss(p.a1-0.4,p.a1+1.0,tau),d1=ss(p.s1+0.6,p.s1+1.7,tau);
+    gEnz(tA-1,0,tA-1,tA-1,b1,d1,1,1,lSeal1>0.5?'T4 DNA ligase':'T4 DNA ligase · AMP',1.2,2);
+    const b2=ss(p.s1+0.9,p.s1+2.1,tau),d2=ss(p.h0+0.3,p.h0+1.6,tau);
+    gEnz(bA-1,0,bA-1,bA-1,b2,d2,-1,-1,tau>p.h0+0.3?'T4 DNA ligase · unfolding':lSeal2>0.5?'T4 DNA ligase':'T4 DNA ligase · AMP',5,2);
+    flash(ntx,nty,ss(p.s1,p.s1+0.2,tau)*(1-ss(p.s1+0.3,p.s1+1.5,tau)));
+    flash(nbx,nby,ss(p.s2,p.s2+0.2,tau)*(1-ss(p.s2+0.3,p.s2+1.5,tau)));
+    ampOut(ntx,nty,(tau-p.s1)/1.8,1);ampOut(nbx,nby,(tau-p.s2)/1.8,-1);
+    if(ppn>=5){const n0=ss(p.a1-0.5,p.a1,tau);label(ntx,nty,'nick','#ffffff',0,-46,n0*(1-lSeal1));label(nbx,nby,'nick','#ffffff',0,48,n0*(1-lSeal2))}
+  }
+  // strand end marks: the four ends at the junction disappear as their nick is sealed
+  const mark=(i,fr,o,text,dx,dy,a)=>{if(a<=0.03||i<i0-stride||i>i1+stride)return;gPoint(i,fr,o);if(PX>-10&&PX<W+10&&PY>-10&&PY<H+10)label(PX,PY,text,fr?COL.pri:COL.tpl,dx,dy,a)};
+  const t=tanSign,big=ppn>=9,oh=big?'3′ OH':'3′',ph=big?'5′ P':'5′';
+  mark(0,0,0,'5′',-14*t,-12,0.9);mark(0,0,6,'3′',-14*t,13,0.9);
+  mark(L-1,1,0,'3′',14*t,-12,0.9);mark(L-1,1,6,'5′',14*t,13,0.9);
+  mark(tA-1,0,0,oh,-7*t,-22,0.9*(1-lSeal1));mark(tA,1,0,ph,7*t,-22,0.9*(1-lSeal1));
+  mark(bA-1,0,6,ph,-7*t,22,0.9*(1-lSeal2));mark(bA,1,6,oh,7*t,22,0.9*(1-lSeal2));
+  // names
+  const lift=S*ppnm*1.2+6,q=0.24*W/ppn;
+  const ia=clamp(Math.round(zb>0.5?g.lo*0.5:cam.f-q),0,g.lo-1),ib=clamp(Math.round(zb>0.5?(g.hi+L)*0.5:cam.f+q),g.hi,L-1);
+  gPoint(ia,0,12);label(PX,PY-f*lift,'Fragment A',COL.tpl,0,-21*f,1-fin);
+  gPoint(ib,1,12);label(PX,PY+f*lift,'Fragment B',COL.pri,0,21*f,1-fin);
+  if(gApp<0.98){
+    gPoint(jm,0,12);const xa=PX,ya=PY;gPoint(jm,1,12);
+    const room=clamp((Math.hypot(PX-xa,PY-ya)-lift*2-26)/30,0,1);
+    label((xa+PX)/2,(ya+PY)/2,g.k?g.k+'-nt '+g.type+' overhangs':'blunt ends','#ffffff',0,0,(1-gApp)*0.85*room);
+  }
+  if(fin>0.05){
+    const ic=clamp(Math.round(zb>0.5?jm:cam.f),0,L-1);
+    gPoint(ic,0,12);label(PX,PY-lift,'Ligated product · '+(g.re.length?g.re.join(' / ')+' site re-formed':'scar at the junction'),COL.neu,0,-20,fin);
+  }
+}
+
+/* ---------- digest scene ---------- */
+function sceneDig(){
+  const M=model,L=M.L,g=M.g,p=plan,zb=zbNow,cuts=g.cuts,n=g.n;fDup=nDup;
+  const T=tempAt(p,tau);tempF=0.55+0.45*clamp((T-25)/70,0,1);
+  let sep=0;fin=0;
+  if(p){
+    sep=ss(p.s0,p.s1,tau);fin=ss(p.s1-1.2,p.s1+1.4,tau);
+    for(let j=0;j<cuts.length;j++)cuts[j].a=ss(cuts[j].t0,cuts[j].t0+0.4,tau);
+  }else for(let j=0;j<cuts.length;j++)cuts[j].a=0;
+  partPieces(n,g.mid,sep);
+  D=G_SEP*S;
+  beginPaths();
+  const i0=ri0,i1=ri1,ax=lastAxis,ext=S+D;
+  let kt=0,kb=0;
+  while(kt<n-1&&i0>=g.T[kt+1])kt++;
+  while(kb<n-1&&i0>=g.B[kb+1])kb++;
+  for(let i=i0;i<=i1;i+=stride){
+    while(kt<n-1&&i>=g.T[kt+1])kt++;
+    while(kb<n-1&&i>=g.B[kb+1])kb++;
+    proj(M.cx[i],M.cy[i],M.cz[i]);const zC=PZ;
+    ax.x[ax.n]=PX;ax.y[ax.n]=PY;ax.i[ax.n]=i;ax.n++;
+    // where the two strands belong to different pieces, this base sits in an overhang
+    const c=M.code[i],open=kt!==kb?cuts[Math.min(kt,kb)].a:0;
+    nDup(i,kt,open);
+    const vt=emit(kt*2,i,c,fragKind(kt),zC,ext,0),tx=EX2,ty=EY2;
+    nDup(i,kb,open);
+    const vb=emit(kb*2+1,i,c^1,fragKind(kb),zC,ext,6);
+    if(kt===kb&&vt&&vb)hbond(tx,ty,EX2,EY2,c,1);
+  }
+  axisDir();
+  const nodeR=clamp(ppnm*0.085,2.2,7.5);
+  paintStrands(nodeR);
+  if(p)for(let j=0;j<cuts.length;j++){
+    const cj=cuts[j],sg=(j&1)?-1:1;
+    gEnz(cj.mid,j,0,L-1,ss(p.b0,p.b1,tau),ss(cj.t0+0.25,cj.t0+1.5,tau),sg,sg,cj.name,j*1.7,2.1);
+    if(cj.a>0.02&&cj.a<1){gPoint(cj.mid,j,12);flash(PX,PY,cj.a*(1-cj.a)*4)}
+  }
+  // ends: the outer two stay, the ones a cut has just made appear with it
+  const mark=(i,fr,o,text,dx,dy,a)=>{if(a<=0.03||i<i0-stride||i>i1+stride)return;gPoint(i,fr,o);if(PX>-10&&PX<W+10&&PY>-10&&PY<H+10)label(PX,PY,text,KIND_COL[fragKind(fr)],dx,dy,a)};
+  const t=tanSign;
+  mark(0,0,0,'5′',-14*t,-12,0.9);mark(0,0,6,'3′',-14*t,13,0.9);
+  mark(L-1,n-1,0,'3′',14*t,-12,0.9);mark(L-1,n-1,6,'5′',14*t,13,0.9);
+  if(ppn>=6)for(let j=0;j<cuts.length;j++){
+    const cj=cuts[j],a=0.85*cj.a;
+    mark(cj.t-1,j,0,'3′',-7*t,-22,a);mark(cj.t,j+1,0,'5′',7*t,-22,a);
+    mark(cj.b-1,j,6,'5′',-7*t,22,a);mark(cj.b,j+1,6,'3′',7*t,22,a);
+  }
+  if(fin>0.05)for(let k=0;k<n;k++){
+    const m=g.mid[k];if(m<i0-stride||m>i1+stride)continue;
+    gPoint(m,k,12);label(PX,PY-(S*ppnm*1.2+6),fmt(g.len[k])+' bp',KIND_COL[fragKind(k)],0,-18,fin);
+  }
+}
+
+/* ---------- SOE scene ---------- */
+// the two fronts the polymerase pushes outward from the shared end
+function soeFronts(t){
+  const p=plan,g=p.g,ex=clamp((t-p.e0)/(p.e1-p.e0),0,1);
+  return [g.j1+(g.Lp-g.j1)*ex,g.j0*(1-ex)];
+}
+function sceneSoe(){
+  const M=model,L=M.L,g=M.g,p=plan,zb=zbNow;fDup=nDup;
+  const T=tempAt(p,tau);tempF=0.55+0.45*clamp((T-25)/70,0,1);
+  let melt=0,app=0,pair=0,nTop=g.j1,nBot=g.j0;fin=0;
+  if(p){
+    melt=ss(p.d0,p.d1,tau);app=ss(p.a0,p.a0+2.4,tau);pair=ss(p.a0+1.5,p.a1,tau);
+    const f=soeFronts(tau);nTop=f[0];nBot=f[1];
+    fin=ss(p.e1+0.4,p.e1+3,tau);
+  }
+  gSep=1-app;D=G_SEP*S;
+  const jm=clamp(Math.round((g.j0+g.j1-1)/2),0,L-1);
+  placeFragments(jm,1);
+  // the other two strands cannot prime anything, so they drift out of the frame
+  {const dr=(0.85*H/ppnm)*melt,Ux=M.ux[jm],Uy=M.uy[jm],Uz=M.uz[jm];
+   for(let k=2;k<4;k++){const b=(k-2)*3,sg=k===2?1:-1;
+     nOff[k*3]=nOff[b]+Ux*dr*sg;nOff[k*3+1]=nOff[b+1]+Uy*dr*sg;nOff[k*3+2]=nOff[b+2]+Uz*dr*sg}}
+  beginPaths();
+  const i0=ri0,i1=ri1,ax=lastAxis,ext=S+G_SEP*S*gSep,hold=1-melt;
+  for(let i=i0;i<=i1;i+=stride){
+    proj(M.cx[i],M.cy[i],M.cz[i]);const zC=PZ;
+    ax.x[ax.n]=PX;ax.y[ax.n]=PY;ax.i[ax.n]=i;ax.n++;
+    const c=M.code[i],inA=i<g.j1,inB=i>=g.j0,ab=(i>=nBot&&i<nTop)?pair:0;
+    let vT=false,tx=0,ty=0,vB=false,bx=0,by=0;
+    if(i<nTop){nDup(i,0,1-Math.max(inA?hold:0,ab));vT=emit(0,i,c,inA?0:1,zC,ext,0);tx=EX2;ty=EY2}
+    if(i>=nBot){nDup(i,1,1-Math.max(inB?hold:0,ab));vB=emit(3,i,c^1,inB?2:1,zC,ext,6);bx=EX2;by=EY2}
+    if(vT&&vB&&ab>0.02)hbond(tx,ty,bx,by,c,ab);
+    if(hold>0.02){
+      if(inA){nDup(i,2,melt);const v=emit(5,i,c^1,0,zC,ext,6);if(v&&vT)hbond(tx,ty,EX2,EY2,c,hold)}
+      if(inB){nDup(i,3,melt);const v=emit(6,i,c,2,zC,ext,0);if(v&&vB)hbond(EX2,EY2,bx,by,c,hold)}
+    }
+  }
+  axisDir();
+  const nodeR=clamp(ppnm*0.085,2.2,7.5);
+  paintStrands(nodeR);
+  drawFreePool(nodeR);
+  if(p){
+    const pb=ss(p.a1-0.3,p.e0+0.2,tau),pd=ss(p.e1+0.2,p.e1+1.5,tau);
+    gEnz(nTop-0.5,0,g.j1-1,g.Lp-1,pb,pd,1,1,'Polymerase',0,2.3);
+    gEnz(nBot-0.5,1,0,g.j0,pb,pd,-1,-1,'Polymerase',3,2.3);
+  }
+  const mark=(i,fr,o,text,dx,dy,a)=>{if(a<=0.03||i<i0-stride||i>i1+stride)return;gPoint(i,fr,o);if(PX>-10&&PX<W+10&&PY>-10&&PY<H+10)label(PX,PY,text,KIND_COL[fr===0?0:fr===1?2:fr===2?0:2],dx,dy,a)};
+  const t=tanSign,grow=p?1-ss(p.e0,p.e0+0.6,tau):1;
+  mark(0,0,0,'5′',-14*t,-12,0.9);mark(Math.ceil(nTop)-1,0,0,'3′',14*t,-12,0.9);
+  mark(Math.floor(nBot),1,6,'3′',-14*t,13,0.9);mark(L-1,1,6,'5′',14*t,13,0.9);
+  const lift=S*ppnm*1.2+6,q=0.24*W/ppn;
+  const ia=clamp(Math.round(zb>0.5?g.j0*0.5:cam.f-q),0,Math.max(0,g.j0-1)),ib=clamp(Math.round(zb>0.5?(g.j1+L)*0.5:cam.f+q),g.j1,L-1);
+  gPoint(ia,0,12);label(PX,PY-lift,melt>0.5?'Fragment A · top strand':'Fragment A',COL.tpl,0,-20,1-fin);
+  gPoint(ib,1,12);label(PX,PY+lift,melt>0.5?'Fragment B · bottom strand':'Fragment B',COL.pri,0,22,1-fin);
+  if(hold>0.15&&melt>0.25){
+    gPoint(ia,2,12);label(PX,PY-lift,'Unproductive pair','#8e86ab',0,-20,hold*melt);
+    gPoint(ib,3,12);label(PX,PY+lift,'Unproductive pair','#8e86ab',0,22,hold*melt);
+  }
+  if(app<0.98&&melt>0.5){
+    gPoint(jm,0,12);const xa=PX,ya=PY;gPoint(jm,1,12);
+    const room=clamp((Math.hypot(PX-xa,PY-ya)-lift*2-26)/30,0,1);
+    label((xa+PX)/2,(ya+PY)/2,g.N+'-nt shared end','#ffffff',0,0,(1-app)*0.85*room*grow);
+  }
+  if(fin>0.05){
+    const ic=clamp(Math.round(zb>0.5?jm:cam.f),0,L-1);
+    gPoint(ic,0,12);label(PX,PY-lift,'Spliced product · '+fmt(g.Lp)+' bp',COL.neu,0,-20,fin);
+  }
+}
+
+/* ---------- Golden Gate scene ---------- */
+function sceneGg(){
+  const M=model,L=M.L,g=M.g,p=plan,zb=zbNow,ov=g.ov,n=g.n;fDup=nDup;
+  const T=tempAt(p,tau);tempF=0.55+0.45*clamp((T-25)/70,0,1);
+  let cut=0,app=0,pair=0,seal=0;fin=0;
+  if(p){
+    cut=ss(p.c0,p.c1,tau);app=ss(p.a0,p.a1,tau);pair=ss(p.a0+1.0,p.a1+0.2,tau);
+    seal=ss(p.l0,p.l1,tau);fin=ss(p.l1+0.4,p.l1+2.6,tau);
+  }
+  gSep=1-app;D=G_SEP*S;
+  cloudPieces(n,g.mid,1-app);
+  // each discarded flank rides with its part until the enzyme cuts it off, then drifts away
+  const dr=(0.45*H/ppnm)*cut;
+  for(let k=0;k<n;k++){
+    const m=g.mid[k];
+    for(let s=0;s<2;s++){
+      const pi=n+2*k+s,sg=s?1:-1,u=(s?0.9:-0.7)+0.4*(hash(k+s*3)-0.5);
+      nOff[pi*3]=nOff[k*3]+(M.tx[m]*sg*1.5+M.ux[m]*u)*dr;
+      nOff[pi*3+1]=nOff[k*3+1]+(M.ty[m]*sg*1.5+M.uy[m]*u)*dr;
+      nOff[pi*3+2]=nOff[k*3+2]+(M.tz[m]*sg*1.5+M.uz[m]*u)*dr;
+    }
+  }
+  beginPaths();
+  const i0=ri0,i1=ri1,ax=lastAxis,ext=S+(0.2*H/ppnm)*(1-app)+S;
+  // the released parts, in the places they end up
+  for(let i=i0;i<=i1;i+=stride){
+    proj(M.cx[i],M.cy[i],M.cz[i]);const zC=PZ;
+    ax.x[ax.n]=PX;ax.y[ax.n]=PY;ax.i[ax.n]=i;ax.n++;
+    const kt=g.oT[i],kb=g.oB[i];
+    if(kt<0&&kb<0)continue;
+    const c=M.code[i],open=kt>=0&&kb>=0?(kt===kb?0:1-pair):cut;
+    let vt=false,tx=0,ty=0;
+    if(kt>=0){nDup(i,kt,open);vt=emit(kt*2,i,c,fragKind(kt),zC,ext,0);tx=EX2;ty=EY2}
+    if(kb>=0){nDup(i,kb,open);const vb=emit(kb*2+1,i,c^1,fragKind(kb),zC,ext,6);
+      if(vt&&vb)hbond(tx,ty,EX2,EY2,c,kt===kb?1:pair)}
+  }
+  // the flanks the enzyme cuts away, drawn from each part's own bases
+  for(let k=0;k<n;k++){
+    const q=g.parts[k],pp=q.p,base=q.base,nn=pp.P.length;
+    for(let s=0;s<2;s++){
+      const pi=n+2*k+s,t0=s?pp.rb:0,t1=s?nn:pp.tc,b0=s?pp.rt:0,b1=s?nn:pp.bc;
+      const lo=Math.min(t0,b0),hi=Math.max(t1,b1);
+      for(let j=lo;j<hi;j+=stride){
+        const i=base+j;if(i<0||i>=L||i<i0-stride||i>i1+stride)continue;
+        const inT=j>=t0&&j<t1,inB=j>=b0&&j<b1;if(!inT&&!inB)continue;
+        proj(M.cx[i],M.cy[i],M.cz[i]);const zC=PZ;
+        const c=pp.code[j],open=inT&&inB?0:cut;
+        let vt=false,tx=0,ty=0;
+        if(inT){nDup(i,pi,open);vt=emit(pi*2,i,c,fragKind(k),zC,ext,0);tx=EX2;ty=EY2}
+        if(inB){nDup(i,pi,open);const vb=emit(pi*2+1,i,c^1,fragKind(k),zC,ext,6);if(vt&&vb)hbond(tx,ty,EX2,EY2,c,1)}
+      }
+    }
+  }
+  axisDir();
+  const nodeR=clamp(ppnm*0.085,2.2,7.5);
+  // the bonds ligase makes, two per junction
+  const up=x=>Math.ceil(x/stride)*stride,nick=new Path2D();
+  if(seal>0.01)for(const j of g.joins){
+    const a=up(j.t),b=up(j.b);
+    if(a-stride>=0&&a<L&&g.oT[a-stride]>=0&&g.oT[a]>=0)gSeg(nick,a-stride,g.oT[a-stride],a,g.oT[a],0);
+    if(b-stride>=0&&b<L&&g.oB[b-stride]>=0&&g.oB[b]>=0)gSeg(nick,b-stride,g.oB[b-stride],b,g.oB[b],6);
+  }
+  const bw=paintStrands(nodeR);
+  if(seal>0.01){ctx.lineCap='round';strokeGlow(nick,COL.neu,bw,seal)}
+  drawFreePool(nodeR,0);
+  if(p){
+    // one enzyme on each site, gone once it has cut
+    const eb=ss(0.5,p.c0,tau);
+    for(let k=0;k<n;k++){
+      const q=g.parts[k],pp=q.p,sn=g.enz.site.length;
+      const il=clamp(q.base+pp.f+(sn>>1),0,L-1),ir=clamp(q.base+pp.r+(sn>>1),0,L-1);
+      const dep=ss(p.c0+0.5*hash(k+2),p.c1+0.4,tau);
+      gEnz(il,n+2*k,0,L-1,eb,dep,-1,(k&1)?1:-1,g.enz.name,k*1.9,2);
+      gEnz(ir,n+2*k+1,0,L-1,eb,dep,1,(k&1)?-1:1,g.enz.name,k*1.9+0.9,2);
+    }
+    // ligase at each junction while the bonds form
+    const lb=ss(p.a1-0.2,p.l0+0.2,tau),ld=ss(p.l1+0.3,p.l1+1.6,tau);
+    for(let j=0;j<g.joins.length;j++){
+      const q=g.joins[j];
+      gEnz(clamp(q.t,0,L-1),g.oT[clamp(q.t,0,L-1)]<0?0:g.oT[clamp(q.t,0,L-1)],0,L-1,lb,ld,(j&1)?-1:1,(j&1)?-1:1,'T4 DNA ligase',j*2.3+1,2);
+      if(seal>0.01&&seal<1){gPoint(clamp(q.t,0,L-1),Math.max(0,g.oT[clamp(q.t,0,L-1)]),12);flash(PX,PY,seal*(1-seal)*4)}
+    }
+  }
+  // names and ends
+  const lift=S*ppnm*1.2+6;
+  for(let k=0;k<n;k++){
+    const m=g.mid[k];if(m<i0-stride||m>i1+stride)continue;
+    gPoint(m,k,12);label(PX,PY-lift,g.parts[k].p.name+' · '+fmt(g.parts[k].p.len)+' bp',KIND_COL[fragKind(k)],0,-19,1-fin);
+  }
+  if(app<0.9&&ppn>=5)for(let j=0;j<g.joins.length;j++){
+    const q=g.joins[j],i=clamp(q.t,0,L-1);if(i<i0-stride||i>i1+stride)continue;
+    gPoint(i,Math.max(0,g.oT[i]),12);label(PX,PY+lift,q.ov,'#ffffff',0,20,(1-app)*0.8);
+  }
+  if(fin>0.05){
+    const ic=clamp(Math.round(zb>0.5?(g.p0+g.prodE)/2:cam.f),0,L-1);
+    gPoint(ic,Math.max(0,g.oT[ic]),12);
+    label(PX,PY-lift,'Assembled construct · '+fmt(g.Lp)+' bp'+(g.circular?' · the two loose ends close the circle':''),COL.neu,0,-19,fin);
+  }
+}
+
+/* ---------- PCA scene ---------- */
+// which oligo owns each base of each strand at this point in the cycle, and which bases are new
+function pcaFill(x){
+  const g=model.g,L=model.L;
+  g.oT.fill(-1);g.oB.fill(-1);g.nT.fill(0);g.nB.fill(0);
+  for(let k=0;k<g.n;k++){
+    const o=g.o[k];
+    if(o.str>0){const f=Math.round(o.e+(o.lim-o.e)*x);for(let i=Math.max(0,o.s);i<f&&i<L;i++){g.oT[i]=k;g.nT[i]=i>=o.e?1:0}}
+    else{const f=Math.round(o.s+(o.lim-o.s)*x);for(let i=Math.max(0,f);i<o.e&&i<L;i++){g.oB[i]=k;g.nB[i]=i<o.s?1:0}}
+  }
+}
+function scenePca(){
+  const M=model,L=M.L,g=M.g,p=plan,zb=zbNow,n=g.n;fDup=nDup;
+  const T=tempAt(p,tau);tempF=0.55+0.45*clamp((T-25)/70,0,1);
+  let app=0,ex=0;fin=0;
+  if(p){
+    app=ss(p.a0,p.a1,tau);
+    ex=clamp((tau-p.e0)/(p.e1-p.e0),0,1);
+    fin=ss(p.e1+0.4,p.e1+2.8,tau);
+  }
+  gSep=1-app;D=G_SEP*S;
+  cloudPieces(n,g.mid,1-app);
+  pcaFill(ex);
+  beginPaths();
+  const i0=ri0,i1=ri1,ax=lastAxis,ext=S+(0.2*H/ppnm)*(1-app)+S;
+  for(let i=i0;i<=i1;i+=stride){
+    proj(M.cx[i],M.cy[i],M.cz[i]);const zC=PZ;
+    ax.x[ax.n]=PX;ax.y[ax.n]=PY;ax.i[ax.n]=i;ax.n++;
+    const kt=g.oT[i],kb=g.oB[i];
+    if(kt<0&&kb<0)continue;
+    const c=M.code[i],both=kt>=0&&kb>=0,open=both?1-app:1;
+    let vt=false,tx=0,ty=0;
+    if(kt>=0){nDup(i,kt,open);vt=emit(kt*2,i,c,g.nT[i]?1:g.o[kt].kind,zC,ext,0);tx=EX2;ty=EY2}
+    if(kb>=0){nDup(i,kb,open);const vb=emit(kb*2+1,i,c^1,g.nB[i]?1:g.o[kb].kind,zC,ext,6);
+      if(vt&&vb)hbond(tx,ty,EX2,EY2,c,app)}
+  }
+  axisDir();
+  const nodeR=clamp(ppnm*0.085,2.2,7.5);
+  paintStrands(nodeR);
+  drawFreePool(nodeR);
+  // a polymerase on every gap still being filled, up to a handful so the view stays readable
+  if(p&&ex>0&&ex<1){
+    const pb=ss(p.a1-0.2,p.e0+0.2,tau),pd=ss(p.e1+0.1,p.e1+1.2,tau);
+    let shown=0;
+    for(let k=0;k<n&&shown<8;k++){
+      const o=g.o[k];if(Math.abs(o.lim-(o.str>0?o.e:o.s))<2)continue;
+      const f=o.str>0?o.e+(o.lim-o.e)*ex:o.s+(o.lim-o.s)*ex;
+      if(f<i0-stride*3||f>i1+stride*3)continue;
+      shown++;
+      gEnz(f-0.5,k,0,L-1,pb,pd,o.str>0?1:-1,o.str>0?1:-1,shown===1?'Polymerase':'',k*1.7,2.1);
+    }
+  }
+  const lift=S*ppnm*1.2+6;
+  if(ppn>=2.2)for(let k=0;k<n;k++){
+    const m=g.mid[k];if(m<i0-stride||m>i1+stride)continue;
+    const o=g.o[k];
+    if((o.e-o.s)*ppn<70&&k>=2)continue;      // too crowded to name them all; the first two show the colour code
+    gPoint(m,k,o.str>0?0:6);label(PX,PY+(o.str>0?-lift:lift),'Oligo '+(o.i+1),KIND_COL[o.kind],0,o.str>0?-17:18,(1-fin)*0.9);
+  }
+  if(fin>0.05){
+    const ic=clamp(Math.round(zb>0.5?L/2:cam.f),0,L-1);
+    const kk=g.oT[ic];
+    gPoint(ic,kk<0?0:kk,12);label(PX,PY-lift,'Full-length gene · '+fmt(g.Lp)+' bp',COL.neu,0,-19,fin);
+  }
+}
+
+function render(){
+  const M=model;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+  const bg=ctx.createRadialGradient(W/2,H*0.44,0,W/2,H*0.44,Math.max(W,H)*0.78);
+  bg.addColorStop(0,'#171029');bg.addColorStop(0.55,'#0d0819');bg.addColorStop(1,'#07040e');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation='lighter';
+  fl=(reduceMotion?1:0.93+0.07*Math.sin(tW*23.1)*Math.sin(tW*7.3))*fadeNow;
+  drawEmitter();
+  if(!M||(mode!=='pcr'&&!M.g))return;
+  const L=M.L;
+  // camera
+  focal=0.5*H/Math.tan(FOV/2);ppn=Math.exp(cam.z);ppnm=ppn/RISE;dist=RISE*focal/ppn;
+  S=Math.max(1,4.2/ppnm);                       // strands are drawn wider than life once they would fall below about 3 px
+  const Pd=Math.max(HELIX,20/ppn);twist=TWO_PI/Pd;kap=TWO_PI/(5.5*Pd);
+  stride=Math.max(1,Math.floor(Pd/HELIX));
+  cyaw=Math.cos(cam.yaw);syaw=Math.sin(cam.yaw);cpit=Math.cos(cam.pitch);spit=Math.sin(cam.pitch);
+  cxs=W/2;cys=H*0.45;
+  const zb=1-ss(cam.zMin+0.1,cam.zMin+0.75,cam.z);zbNow=zb;
+  const f0=clamp(Math.floor(cam.f),0,L-1),f1=Math.min(L-1,f0+1),ff=cam.f-f0;
+  tgx=lerp(lerp(M.cx[f0],M.cx[f1],ff),0,zb);tgy=lerp(lerp(M.cy[f0],M.cy[f1],ff),0,zb);tgz=lerp(lerp(M.cz[f0],M.cz[f1],ff),0,zb);
+  detail=ppn>=7;showLetters=ppn>=14;showHb=ppn>=9;
+  if(mode==='gib')sceneGib();else if(mode==='lig')sceneLig();else if(mode==='dig')sceneDig();
+  else if(mode==='soe')sceneSoe();else if(mode==='gg')sceneGg();else if(mode==='pca')scenePca();else scenePcr();
+  // sweep band
+  if(!reduceMotion){const y=((tW*46)%(H+240))-120,g2=ctx.createLinearGradient(0,y-60,0,y+60);
+    g2.addColorStop(0,'rgba(167,139,250,0)');g2.addColorStop(0.5,'rgba(167,139,250,0.055)');g2.addColorStop(1,'rgba(167,139,250,0)');
+    ctx.globalAlpha=1;ctx.fillStyle=g2;ctx.fillRect(0,y-60,W,120)}
+  // text goes on last, without additive blending, so it stays legible
+  ctx.globalCompositeOperation='source-over';ctx.textAlign='center';ctx.textBaseline='middle';
+  if(showLetters){
+    const fs=clamp(ppn*0.42,9,15);ctx.font='600 '+fs+'px "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace';ctx.lineWidth=3;ctx.strokeStyle='rgba(7,4,14,0.85)';ctx.fillStyle='#ffffff';
+    for(let j=0;j<lets.length;j+=4){const a=lets[j+3];if(a<0.45)continue;ctx.globalAlpha=a;const ch=BASES[lets[j+2]];ctx.strokeText(ch,lets[j],lets[j+1]);ctx.fillText(ch,lets[j],lets[j+1])}
+  }
+  ctx.font='600 11px Figtree,system-ui,-apple-system,"Segoe UI",sans-serif';ctx.lineWidth=3.5;
+  for(const l of labels){
+    if(l.a<=0.03||l.x<-40||l.x>W+40||l.y<-40||l.y>H+40)continue;
+    const X=l.x+l.dx,Y=l.y+l.dy;
+    ctx.globalAlpha=l.a*0.6;ctx.strokeStyle=l.c;ctx.lineWidth=1;
+    if(Math.abs(l.dx)+Math.abs(l.dy)>18){ctx.beginPath();ctx.moveTo(l.x+l.dx*0.2,l.y+l.dy*0.2);ctx.lineTo(l.x+l.dx*0.72,l.y+l.dy*0.72);ctx.stroke()}
+    ctx.textAlign=l.dx<-4?'right':l.dx>4?'left':'center';
+    ctx.globalAlpha=l.a;ctx.lineWidth=3.5;ctx.strokeStyle='rgba(7,4,14,0.9)';ctx.strokeText(l.t,X,Y);ctx.fillStyle=l.c;ctx.fillText(l.t,X,Y);
+  }
+  ctx.globalAlpha=1;
+}
+
+/* ============ HUD ============ */
+const cache={};
+function setText(id,v){if(cache[id]!==v){cache[id]=v;$(id).textContent=v}}
+function setStyle(id,prop,v){const k=id+prop;if(cache[k]!==v){cache[k]=v;$(id).style[prop]=v}}
+const PHASES={
+  idle:['Ready','Template duplex loaded at 25 °C. Press Run to play one cycle.'],
+  locked:['Run locked','Both primers have to anneal before the cycle can run. The setup panel says what to fix.'],
+  den:['1 · Denaturation','Heating to 95 °C breaks the hydrogen bonds between base pairs. AT-rich stretches and the ends open first, then the two strands part.'],
+  ann:['2 · Annealing','Cooling to {Ta} °C lets each primer base-pair with its complementary site. The two 3′ ends point toward each other across the target.'],
+  ext:['3 · Extension','At 72 °C Taq polymerase adds dNTPs to each primer’s 3′ end. It reads the template 3′→5′ and builds the new strand 5′→3′, and the fresh duplex winds up behind it.'],
+  fin:['Cycle complete','One duplex is now two. Each product pairs an original strand with a newly built complementary strand, re-formed as a double helix. Template outside the primers stays single-stranded after this first cycle.']
+};
+const GPHASES={
+  idle:['Ready','Two double-stranded fragments loaded at 25 °C. The last {N} bases of fragment A match the first {N} of fragment B. Press Run to play the assembly.'],
+  locked:['Run locked','Fragment A has to end with the sequence that fragment B starts with before the reaction can run. The setup panel says what to fix.'],
+  chew:['1 · Chew-back','At 50 °C T5 exonuclease binds every 5′ end and cuts nucleotides off one at a time, working 5′→3′. Each end is left with a single-stranded 3′ overhang.'],
+  ann:['2 · Annealing','The overhangs exposed at the junction are complementary across the {N}-nt overlap. They find each other and base-pair, which holds the two fragments together.'],
+  fill:['3 · Fill-in','Phusion polymerase extends each annealed 3′ end, adding dNTPs 5′→3′ until it reaches the strand the exonuclease cut back.'],
+  lig:['4 · Ligation','Each strand still has a nick where the last new nucleotide meets the old 5′ end. Taq ligase joins the 3′ hydroxyl to the 5′ phosphate and the backbone is whole.'],
+  fin:['Assembly complete','Two fragments are now one continuous duplex, joined without a scar. The outer ends stay chewed back: in a cloning reaction they would meet the far end of a vector the same way and close the circle.']
+};
+const LPHASES={
+  idle:['Ready','Two restriction fragments loaded at 25 °C, their cut ends facing each other. Press Run to play the ligation.'],
+  locked:['Run locked','The two cut ends have to be compatible before the ligation can run. The setup panel says what to fix.'],
+  ann:['1 · Annealing','At 16 °C the matching {K}-nt overhangs base-pair. So few pairs hold only for a moment: the ends meet, fall apart and meet again until ligase catches them together.'],
+  annBlunt:['1 · Ends meet','Blunt ends have no overhang to hold them together. They only touch by chance as the fragments collide, which is why blunt ligations are slower and need more ligase.'],
+  bind:['2 · Ligase binds','T4 DNA ligase, already carrying an AMP taken from ATP, settles on a nick: a break in one backbone between a 3′ hydroxyl and a 5′ phosphate.'],
+  seal:['3 · Sealing','Ligase passes its AMP to the 5′ phosphate, the 3′ hydroxyl attacks, and a phosphodiester bond forms as the AMP leaves. One nick is sealed, then the other.'],
+  heat:['4 · Heat inactivation','Heating to 65 °C unfolds the ligase so it cannot act again. The new bonds are covalent, so the joined backbone stays intact.'],
+  fin:['Ligation complete','Two fragments are now one continuous duplex. {SCAR} In a cloning reaction the other two ends would join the same way and close the circle.']
+};
+const DPHASES={
+  idle:['Ready','One strand at 25 °C with {n1} enzyme site{s1} marked. Press Run to play the digest.'],
+  locked:['Run locked','The projector needs a strand and at least one enzyme that cuts it. The setup panel says what to fix.'],
+  bind:['1 · Enzymes bind','At 37 °C each enzyme slides along the duplex until it meets its own recognition sequence and clamps onto it. Everywhere else it lets go again.'],
+  cut:['2 · Cutting','Each bound enzyme cuts the backbone of both strands inside or beside its site. The two cuts are usually offset, which leaves a short single-stranded overhang on each new end.'],
+  sep:['3 · Pieces come apart','A few base pairs at an overhang cannot hold two pieces together, so the fragments drift apart. {n} pieces: {sizes}.'],
+  kill:['4 · Heat inactivation','65 °C unfolds the enzymes so they cannot cut again. The DNA is unharmed: it takes far more heat than this to break a backbone.'],
+  fin:['Digest complete','{n} fragments: {sizes}. Sticky ends left by the same enzyme can anneal to each other again, which is what the next step — a ligation — relies on.']
+};
+const SPHASES={
+  idle:['Ready','Two PCR products at 25 °C, sharing {N} bases at the end of A and the start of B. Press Run to play one splice.'],
+  locked:['Run locked','Fragment A has to end with the sequence fragment B starts with before the splice can run. The setup panel says what to fix.'],
+  den:['1 · Denaturation','95 °C melts both products. Four single strands are now loose: A’s top strand and B’s bottom strand can prime each other, and the other two pair the wrong way round, 3′ ends facing outward, so nothing can be built from them.'],
+  ann:['2 · Annealing','At 60 °C the two useful strands find each other across the {N}-nt shared end. Each one’s 3′ end now rests on the other strand, so each is a primer and a template at the same time.'],
+  ext:['3 · Extension','At 72 °C polymerase extends both 3′ ends outward from the shared end, copying the strand underneath. The two halves write each other into one molecule.'],
+  fin:['Splice complete','One {Lp} bp duplex, with no scar where the two fragments met. In the tube this cycle is repeated with the outer primers of the two original PCRs, which amplify the spliced product away from the leftovers.']
+};
+const GGPHASES={
+  idle:['Ready','{n} parts at 25 °C, each with a {enzName} site at either end. Press Run to play the assembly.'],
+  locked:['Run locked','Every part needs a Type IIS site at each end, and the overhangs have to spell out one order. The setup panel says what to fix.'],
+  cut:['1 · Cutting','At 37 °C {enzName} cuts a fixed distance past each of its sites, taking the site itself away on the flank it releases. What is left of every part is a piece with a {ov}-base 5′ overhang at each end — and no enzyme site, so it can never be cut again.'],
+  ann:['2 · Annealing','At 16 °C each overhang finds the one it matches. The {ov} bases were chosen so that only one order of the parts fits, which is what makes a one-pot reaction build the construct you drew rather than every permutation of it.'],
+  lig:['3 · Ligation','Ligase seals both nicks at every junction. Cutting and ligation share the tube, so the reaction cycles between the two temperatures; a joined junction has no site left to cut, so the assembled construct builds up while the leftovers keep being recut.'],
+  heat:['4 · Final hold','A few minutes at 60 °C with no more cutting to do, which leaves the finished construct and destroys the enzymes.'],
+  fin:['Assembly complete','{n} parts joined in one reaction, {Lp} bp in all, with no scar at any junction. {endNote}']
+};
+const PPHASES={
+  idle:['Ready','{n} oligos at 25 °C, tiling both strands of a {Lp} bp gene. Press Run to play one cycle.'],
+  locked:['Run locked','The oligos have to tile the gene: each one overlapping the one before it, alternating strands. The setup panel says what to fix.'],
+  den:['1 · Denaturation','95 °C pulls every oligo apart from whatever it was paired with. Nothing here was ever double-stranded to begin with — the oligos came out of a synthesiser as single strands.'],
+  ann:['2 · Annealing','At 60 °C each oligo finds the two that overlap its ends. They line up along the gene as a ladder of short duplexes with gaps between them, held together only where the overlaps are.'],
+  ext:['3 · Extension','At 72 °C polymerase extends every 3′ end along the oligo in front of it, filling the gaps. Each strand grows until it runs into the next oligo on its own strand.'],
+  fin:['Cycle complete','Both strands are now covered end to end, with a nick wherever two oligos meet. In the tube this is one of 25 to 35 cycles: each round joins the pieces into longer molecules, and a pair of outer primers then amplifies the full-length {Lp} bp gene away from everything shorter.']
+};
+function phaseOf(){
+  const p=plan;if(!p)return 'locked';const t=sim.tau;
+  if(mode==='gg')return t<0?'idle':t<p.a0?'cut':t<p.l0?'ann':t<p.h0?'lig':t<p.hold0?'heat':'fin';
+  if(mode==='pca')return t<0?'idle':t<p.a0?'den':t<p.e0?'ann':t<p.e1+0.4?'ext':'fin';
+  if(mode==='dig')return t<0?'idle':t<p.c0?'bind':t<p.s0?'cut':t<p.k0?'sep':t<p.hold0?'kill':'fin';
+  if(mode==='soe')return t<0?'idle':t<p.a0?'den':t<p.e0?'ann':t<p.e1+0.4?'ext':'fin';
+  if(mode==='lig')return t<0?'idle':t<p.a1?'ann':t<p.s1-0.3?'bind':t<p.h0?'seal':t<p.hold0?'heat':'fin';
+  if(mode==='gib')return t<0?'idle':t<p.a0?'chew':t<p.a1?'ann':t<p.f1+0.5?'fill':t<p.l0+0.8?'lig':'fin';
+  return t<0?'idle':t<p.den1?'den':t<p.ann1?'ann':t<p.ext1+0.4?'ext':'fin';
+}
+// {token}s in a phase line are filled from the molecule on stage and its plan
+function phText(t){
+  const g=(model&&model.g)||{},p=plan||{};
+  return t.replace(/\{(\w+)\}/g,(m,k)=>{
+    if(k==='SCAR')return g.scar?'The junction '+g.scar+'.':'';
+    if(k==='K')return g.k!==undefined?g.k:'';
+    if(k==='n1')return g.cuts?g.cuts.length:'';
+    if(k==='enzName')return g.enz?g.enz.name:'the enzyme';
+    if(k==='endNote')return g.circular?'The two loose ends carry the last pair of overhangs, which close the circle.':'The construct is linear: nothing matched the overhang at either end.';
+    if(k==='s1')return g.cuts&&g.cuts.length===1?'':'s';
+    return k in g?g[k]:k in p?p[k]:'';
+  });
+}
+const UNITS=[1,2,5,10,20,50,100,200,500,1000,2000,5000];
+function updateHud(){
+  const p=plan,ph=phaseOf(),gib=mode==='gib',lig=mode==='lig',mg=model&&model.g;
+  let e;
+  if(lig)e=LPHASES[ph==='ann'&&mg&&!mg.k?'annBlunt':ph];
+  else if(gib)e=GPHASES[ph];
+  else if(mode==='dig')e=DPHASES[ph];
+  else if(mode==='soe')e=SPHASES[ph];
+  else if(mode==='gg')e=GGPHASES[ph];
+  else if(mode==='pca')e=PPHASES[ph];
+  else e=PHASES[ph];
+  const title=holoWhy?'Not shown':e[0],text=holoWhy||phText(e[1]);
+  setText('hudStep',title);setText('capTitle',title);setText('capText',text);
+  setText('hudTemp',String(Math.round(tempAt(p,sim.tau))));
+  const g0=mg;
+  if(p){
+    if(gib){
+      const g=p.g,L=g.Lp,done=Math.floor(gFT+1e-6)+Math.floor(gFB+1e-6),cut=2*(Math.floor(gChA+1e-6)+Math.floor(gChB+1e-6));
+      setText('capCount',sim.tau>p.f0?fmt(done)+' of '+fmt(g.fill)+' bases filled in':cut>0?fmt(cut)+' nt removed':'');
+      setStyle('gmNewT','left',(100*g.j1/L)+'%');setStyle('gmNewT','width',(100*gFT/L)+'%');
+      setStyle('gmNewB','left',(100*(g.j0-gFB)/L)+'%');setStyle('gmNewB','width',(100*gFB/L)+'%');
+      const on=gApp>0.98;if(cache.ovon!==on){cache.ovon=on;$('gmOv').classList.toggle('on',on)}
+    }else if(mode==='dig'){
+      let made=0;for(const c of g0.cuts)if(c.a>0.5)made++;
+      setText('capCount',sim.tau>=p.s0?fmt(p.n)+' fragments':made+' of '+g0.cuts.length+' cuts made');
+    }else if(mode==='gg'){
+      setText('capCount',sim.tau>=p.l0?p.nj+' junction'+(p.nj===1?'':'s')+' sealed':sim.tau>=p.c0?fmt(2*p.n)+' sites cut':'');
+    }else if(mode==='pca'){
+      const x=clamp((sim.tau-p.e0)/(p.e1-p.e0),0,1);
+      setText('capCount',sim.tau>p.e0?fmt(Math.round(p.fill*x))+' of '+fmt(p.fill)+' bases filled in':'');
+    }else if(mode==='soe'){
+      const f=soeFronts(sim.tau),L=g0.Lp,done=Math.floor(f[0]-g0.j1)+Math.floor(g0.j0-f[1]);
+      setText('capCount',sim.tau>p.e0?fmt(clamp(done,0,g0.fillTotal))+' of '+fmt(g0.fillTotal)+' bases added':'');
+      setStyle('gmNewT','left',(100*g0.j1/L)+'%');setStyle('gmNewT','width',(100*(f[0]-g0.j1)/L)+'%');
+      setStyle('gmNewB','left',(100*f[1]/L)+'%');setStyle('gmNewB','width',(100*(g0.j0-f[1])/L)+'%');
+      const on=sim.tau>=p.a1;if(cache.ovon!==on){cache.ovon=on;$('gmOv').classList.toggle('on',on)}
+    }else if(lig){
+      const n=(lSeal1>0.5?1:0)+(lSeal2>0.5?1:0);
+      setText('capCount',sim.tau>=p.a1?n+' of 2 nicks sealed':'');
+      setStyle('gmNewT','width','0%');setStyle('gmNewB','width','0%');
+      const on=n===2;if(cache.ovon!==on){cache.ovon=on;$('gmOv').classList.toggle('on',on)}
+    }else{
+      const L=p.L,incA=clamp(Math.floor(p.rS-1-nA),0,p.rS),incB=clamp(Math.ceil(nB)-p.fE,0,L-p.fE);
+      setText('capCount',sim.tau>p.ext0?fmt(incA+incB)+' of '+fmt(p.newTotal)+' bases added':'');
+      setStyle('mmNewA','left',(100*(p.rS-incA)/L)+'%');setStyle('mmNewA','width',(100*incA/L)+'%');
+      setStyle('mmNewB','left',(100*p.fE/L)+'%');setStyle('mmNewB','width',(100*incB/L)+'%');
+      const on=sim.tau>=10.6;if(cache.pron!==on){cache.pron=on;$('mmFwd').classList.toggle('on',on);$('mmRev').classList.toggle('on',on)}
+    }
+    runHud();
+  }else{
+    setText('capCount','');runHud();
+    if(mode!=='pcr'){setStyle('gmNewT','width','0%');setStyle('gmNewB','width','0%');if(cache.ovon!==false){cache.ovon=false;$('gmOv').classList.remove('on')}}
+    else{setStyle('mmNewA','width','0%');setStyle('mmNewB','width','0%')}
+  }
+  if(model){
+    const L=model.L,vis=Math.min(L,W/ppn),c=zbNow>0.98?L/2:cam.f;
+    const left=clamp(c-vis/2,0,L-vis);
+    setStyle('mmWin','left',(100*left/L)+'%');setStyle('mmWin','width',(100*vis/L)+'%');
+    let u=1;for(const x of UNITS)if(x*ppn<=150)u=x;
+    const nm=u*RISE;
+    setText('scaleLab',(u>=1000?(u/1000)+' kbp':u+(u===1?' nt':' bp'))+' · '+(nm>=1000?(nm/1000).toFixed(2)+' µm':nm.toFixed(nm<10?2:nm<100?1:0)+' nm'));
+    setStyle('scaleBar','width',Math.round(u*ppn)+'px');
+    const lvl=ppn>=12?'Nucleotide level':ppn>=2.5?'Helix level':ppn>=0.6?'Hundreds of base pairs':'Kilobase level';
+    const wv=W/ppn;
+    setText('scaleNote',lvl+' · view '+(wv>=1000?(wv/1000).toFixed(1)+' kb':Math.round(wv)+' nt')+' wide'+(S>1.08?' · strand width ×'+S.toFixed(1):''));
+    if(document.activeElement!==$('zoom')){const zv=String(Math.round(1000*(cam.zMax-cam.zt)/(cam.zMax-cam.zMin)));if(cache.zv!==zv){cache.zv=zv;$('zoom').value=zv}}
+  }
+  const pl=sim.playing?'Pause':(runTotal>0&&runT>=runTotal?'Replay':'Play');setText('play',pl);
+}
+const planSegs=p=>p.segs||[[0,p.den1,'Denature 95 °C'],[p.den1,p.ann1,'Anneal '+p.Ta+' °C'],[p.ann1,p.hold0,'Extend 72 °C'],[p.hold0,p.total,'Hold 4 °C']];
+/* One temperature trace across the whole experiment: every step's own profile laid end to end,
+   with the hand-off between them left as a gap in the banding. */
+function buildProfile(){
+  const prof=$('prof'),on=runSeq.length>0;
+  prof.classList.toggle('off',!on);
+  $('play').disabled=!on;$('restart').disabled=!on;
+  runBands=[];
+  if(!on){$('profDim').setAttribute('d','');$('profLit').setAttribute('d','');$('bands').innerHTML='';cache.bi=undefined;return}
+  let d='';const N=Math.min(900,240+120*runSeq.length);
+  for(let j=0;j<=N;j++){
+    const t=runTotal*j/N,k=runIndexAt(t),q=scenes[runSeq[k]].res.plan;
+    d+=(j?'L':'M')+(1000*j/N).toFixed(1)+' '+(88-tempAt(q,clamp(t-runStart[k],0,q.total))*0.8).toFixed(1);
+  }
+  $('profDim').setAttribute('d',d);$('profLit').setAttribute('d',d);
+  let h='';
+  const pct=x=>(100*x/runTotal);
+  runSeq.forEach((i,k)=>{
+    const q=scenes[i].res.plan,t0=runStart[k];
+    planSegs(q).forEach((g,j)=>{
+      runBands.push({t0:t0+g[0],t1:t0+g[1]});
+      h+='<div class="band'+(j===0&&k>0?' step':'')+'" style="left:'+pct(t0+g[0])+'%;width:'+pct(g[1]-g[0])+'%">'+esc0(g[2])+'</div>';
+    });
+    if(k<runSeq.length-1){
+      runBands.push({t0:t0+q.total,t1:t0+q.total+RUN_GAP});
+      h+='<div class="band gap" style="left:'+pct(t0+q.total)+'%;width:'+pct(RUN_GAP)+'%"></div>';
+    }
+  });
+  $('bands').innerHTML=h;
+  cache.bi=undefined;
+}
+function runHud(){
+  const fr=runTotal>0?clamp(runT/runTotal,0,1):0;
+  setStyle('head','left',(fr*100)+'%');
+  const dw=String(Math.round(fr*1000));
+  if(cache.dw!==dw){cache.dw=dw;$('doneRect').setAttribute('width',dw)}
+  setText('clock',runTotal>0?'t = '+Math.max(0,runT).toFixed(1)+' s of '+runTotal.toFixed(1):'');
+  const bands=$('bands').children;let bi=-1;
+  for(let j=0;j<runBands.length;j++)if(runT>=runBands[j].t0&&runT<runBands[j].t1)bi=j;
+  if(cache.bi!==bi){cache.bi=bi;for(let j=0;j<bands.length;j++)bands[j].classList.toggle('now',j===bi)}
+}
+// labels that depend on the molecule on stage
+function modelLabels(){
+  if(!model)return;
+  $('mmEnd').textContent=fmt(model.L)+' nt 3′';
+  $('zoomFar').textContent=model.L>=1000?(model.L/1000).toFixed(1)+' kbp':model.L+' bp';
+  const g=model.g;if(!g)return;
+  const pc=x=>(100*x/model.L)+'%';
+  if(g.map){
+    // two pieces and their junction: [A start, A length, B start, B length, junction start, junction length]
+    const m=g.map,set=(id,a,b)=>{$(id).style.left=pc(a);$(id).style.width=pc(b)};
+    set('gmA',m[0],m[1]);set('gmB',m[2],m[3]);set('gmOv',m[4],m[5]);
+  }else if(g.lanes){
+    // many pieces: one bar per piece per strand, coloured as it is on stage
+    let h='';
+    for(const l of [0,1]){
+      h+='<div class="lane '+(l?'b':'a')+' g">';
+      for(const b of g.lanes)if(b.l===l&&b.e>b.s)h+='<i class="pc" style="left:'+pc(b.s)+';width:'+pc(b.e-b.s)+';background:'+KIND_COL[b.c!==undefined?b.c:fragKind(b.k)]+'"></i>';
+      h+='</div>';
+    }
+    $('mmN').innerHTML=h;
+  }
+}
+
+
+/* ---- scrubbing the profile and the map ---- */
+// scrub the temperature profile
+(function(){
+  const el=$('prof');let down=false;
+  const at=e=>{if(!runSeq.length)return;const r=el.getBoundingClientRect();seekTo(clamp((e.clientX-r.left)/r.width,0,1)*runTotal);sim.playing=false};
+  el.addEventListener('pointerdown',e=>{if(!runSeq.length)return;down=true;el.setPointerCapture(e.pointerId);at(e)});
+  el.addEventListener('pointermove',e=>{if(down)at(e)});
+  el.addEventListener('pointerup',()=>{down=false});el.addEventListener('pointercancel',()=>{down=false});
+})();
+// drag the map
+(function(){
+  const el=$('mm');let down=false;
+  const at=e=>{if(!model)return;const r=el.getBoundingClientRect();cam.ft=clamp((e.clientX-r.left)/r.width,0,1)*(model.L-1);setFollow('off');cam.touched=true};
+  el.addEventListener('pointerdown',e=>{down=true;el.setPointerCapture(e.pointerId);at(e)});
+  el.addEventListener('pointermove',e=>{if(down)at(e)});
+  el.addEventListener('pointerup',()=>{down=false});el.addEventListener('pointercancel',()=>{down=false});
+})();
+
+/* ---- camera input ---- */
+/* ============ camera input ============ */
+function panBy(dxPx){if(!model)return;cam.ft=clamp(cam.ft-dxPx/ppn*tanSign,0,model.L-1);cam.f=cam.ft;setFollow('off')}
+function following(){
+  if(!plan||cam.follow==='off')return false;
+  return mode==='pcr'?sim.tau>=6.4:sim.tau>=0;
+}
+// where the camera should sit while it follows one strand through the Gibson junction
+function gFollow(){
+  const p=plan,g=p.g,t=sim.tau,top=cam.follow==='top',mid=(g.j0+g.j1-1)/2;
+  if(t<p.c0||t>p.l0+2.4)return mid;
+  if(t<p.c1+0.6){const ch=clamp((t-p.c0)/(p.c1-p.c0),0,1);return top?g.j0+g.cB*ch:g.LA-1-g.cA*ch}
+  if(t<p.f0-0.3)return mid;
+  if(t<p.f1){const fi=clamp((t-p.f0)/(p.f1-p.f0),0,1);return top?g.j1+(g.cB-g.N)*fi:g.j0-1-(g.cA-g.N)*fi}
+  return top?g.bR-0.5:g.aL-0.5;
+}
+function zoomBy(dz,mx,my){
+  if(!model)return;
+  const z0=cam.zt,z1=clamp(z0+dz,cam.zMin,cam.zMax);if(z1===z0)return;
+  if(dz>0&&!following()&&mx!==undefined){
+    // keep the nucleotide under the cursor in place while zooming in
+    let best=1e9,ic=-1;const ax=lastAxis;
+    for(let j=0;j<ax.n;j++){const d=Math.hypot(ax.x[j]-mx,ax.y[j]-my);if(d<best){best=d;ic=ax.i[j]}}
+    if(ic>=0&&best<140){const L=model.L,fe=lerp(cam.ft,(L-1)/2,zbNow),q=Math.exp(z1-z0);cam.ft=clamp(ic-(ic-fe)/q,0,L-1);if(zbNow>0.9)cam.f=cam.ft}
+  }
+  cam.zt=z1;
+}
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();cam.touched=true;
+  const unit=e.deltaMode===1?16:e.deltaMode===2?H:1;
+  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)*1.5&&!e.ctrlKey){panBy(-e.deltaX*unit*0.6);return}
+  const r=cv.getBoundingClientRect();
+  zoomBy(-e.deltaY*unit*(e.ctrlKey?0.012:0.0016),e.clientX-r.left,e.clientY-r.top);
+},{passive:false});
+const ptrs=new Map();let panMode=false,pinchD=0,pinchX=0;
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});cam.touched=true;
+  panMode=e.shiftKey||e.button===1||e.button===2;
+  if(ptrs.size===2){const a=[...ptrs.values()];pinchD=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);pinchX=(a[0].x+a[1].x)/2}
+});
+cv.addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(ptrs.size===1){
+    if(panMode||e.shiftKey){panBy(dx);cam.vt=cam.v=clamp(cam.v+dy/(D*ppnm),-1.3,1.3)}
+    else{cam.yaw-=dx*0.006;cam.pitch=clamp(cam.pitch+dy*0.005,-1.25,1.25)}
+  }else if(ptrs.size===2){
+    const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),mx=(a[0].x+a[1].x)/2;
+    if(pinchD>0){const r=cv.getBoundingClientRect();zoomBy(Math.log(d/pinchD),mx-r.left,(a[0].y+a[1].y)/2-r.top);cam.z=cam.zt;panBy(mx-pinchX)}
+    pinchD=d;pinchX=mx;
+  }
+});
+const drop=e=>{ptrs.delete(e.pointerId);pinchD=0};
+cv.addEventListener('pointerup',drop);cv.addEventListener('pointercancel',drop);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('keydown',e=>{
+  const k=e.key;
+  if(k==='ArrowLeft'||k==='ArrowRight'){panBy((k==='ArrowLeft'?1:-1)*W*0.12);e.preventDefault()}
+  else if(k==='+'||k==='='){zoomBy(0.25);e.preventDefault()}
+  else if(k==='-'||k==='_'){zoomBy(-0.25);e.preventDefault()}
+  else if(k==='0'){cam.zt=cam.zMin;e.preventDefault()}
+  else if(k===' '){$('play').click();e.preventDefault()}
+});
+
+
+/* ---- the frame loop ---- */
+/* ============ main loop ============ */
+let last=0;
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000||0);last=now;tW=now/1000;
+  if(sim.playing&&!parked){runT+=dt*sim.speed;if(runT>=runTotal){runT=runTotal;sim.playing=false}}
+  if(!parked)syncRun();
+  tau=sim.tau;
+  if(model){
+    if(mode==='gib'){
+      if(following())cam.ft=clamp(gFollow(),0,model.L-1);
+      if(cam.follow==='top')cam.vt=-1;else if(cam.follow==='bot')cam.vt=1;
+    }else if(mode==='lig'){
+      if(following()){const g=plan.g;cam.ft=clamp((g.lo+g.hi-1)/2,0,model.L-1)}
+      if(cam.follow==='jn')cam.vt=0;
+    }else if(mode==='dig'){
+      if(following())cam.ft=clamp(plan.g.cuts[0].mid,0,model.L-1);
+      if(cam.follow==='cut')cam.vt=0;
+    }else if(mode==='soe'){
+      if(following()){const f=soeFronts(tau);cam.ft=clamp(cam.follow==='top'?f[0]:f[1],0,model.L-1)}
+      if(cam.follow==='top')cam.vt=-1;else if(cam.follow==='bot')cam.vt=1;
+    }else if(mode==='gg'){
+      if(following()&&plan.g.joins.length)cam.ft=clamp(plan.g.joins[0].t,0,model.L-1);
+      if(cam.follow==='jn')cam.vt=0;
+    }else if(mode==='pca'){
+      if(following()){const o=plan.g.o[0];cam.ft=clamp(o.e+(o.lim-o.e)*clamp((tau-plan.e0)/(plan.e1-plan.e0),0,1),0,model.L-1)}
+      if(cam.follow==='gap')cam.vt=0;
+    }else{
+      if(following()){
+        const p=plan,L=p.L,ex=Math.max(0,tau-p.ext0)*p.rate;
+        cam.ft=cam.follow==='fwd'?(tau<p.ext0?(p.fS+p.fE)/2:clamp(p.fE+ex,0,L-1)):(tau<p.ext0?(p.rS+p.rE)/2:clamp(p.rS-1-ex,0,L-1));
+      }
+      if(cam.follow==='fwd')cam.vt=-1;else if(cam.follow==='rev')cam.vt=1;
+    }
+    const k=1-Math.exp(-dt*9);
+    cam.z+=(cam.zt-cam.z)*k;cam.f+=(cam.ft-cam.f)*k;cam.v+=(cam.vt-cam.v)*(1-Math.exp(-dt*5));
+    if(!cam.touched&&!reduceMotion)cam.yaw=-0.42+0.3*Math.sin(tW*0.22);
+  }
+  render();updateHud();
+  if(running)requestAnimationFrame(frame);
+}
+
+
+/* ---- turning the workbench's steps into scenes ---- */
+const seqOf=o=>o&&o.seq?String(o.seq).toUpperCase():'';
+const no=(label,why,m)=>({mode:m||null,label:label,why:why});
+// A circular template has no beginning, so turn it until the forward primer sits near the start
+// and the whole product lies inside one linear copy.
+function rotateFor(t,f){
+  const tail=f.slice(Math.max(0,f.length-14));
+  if(tail.length<8)return null;
+  const i=(t+t).indexOf(tail);
+  if(i<0||i>=t.length)return null;
+  const k=((i-24)%t.length+t.length)%t.length;
+  return t.slice(k)+t.slice(0,k);
+}
+function endInfo(c,side){
+  const e=c&&c.ends&&c.ends[side];
+  if(!e||!e.n)return {n:0,type:'blunt'};
+  return {n:e.n,type:((side==='l')===(e.strand==='top'))?'5′':'3′'};
+}
+function pcrScene(d,L){
+  const t=seqOf(d.tmpl),f=seqOf(d.fwd),r=seqOf(d.rev);
+  if(!t||!f||!r)return [no(L,'This PCR is missing one of its three inputs.','pcr')];
+  let res=analyze(t,f,r);
+  if(!res.plan&&d.tmpl&&d.tmpl.circular){const rot=rotateFor(t,f);if(rot)res=analyze(rot,f,r)}
+  if(!res.plan)return [no(L,(res.pair&&res.pair.err)||(res.tpl&&res.tpl.err)||(res.f&&res.f.err)||(res.r&&res.r.err)||'This PCR cannot be drawn.','pcr')];
+  return [{mode:'pcr',label:L,sub:'PCR · '+fmt(res.plan.product)+' bp product',res:res}];
+}
+// Where the first selected enzyme cuts the top strand: the place to open a circle.
+function firstCut(s,use){
+  let best=null;
+  for(const e of RENZ){
+    if(!use.has(e.name))continue;
+    const p=s.indexOf(e.site);
+    if(p<0)continue;
+    const t=p+e.c;
+    if(best==null||t<best)best=t;
+  }
+  return best;
+}
+function digScene(d,L){
+  const s=seqOf(d.sub);
+  if(!s)return [no(L,'This digest has no strand to cut.','dig')];
+  const known=new Set(RENZ.map(e=>e.name)),want=d.enz||[];
+  const use=new Set(want.filter(n=>known.has(n))),miss=want.filter(n=>!known.has(n));
+  if(!use.size)return [no(L,miss.length
+    ?'The projector cuts a palindromic site with a mirrored pair of cuts. '+miss.join(', ')+(miss.length>1?' do':' does')+' not work that way, so this digest is not drawn.'
+    :'This digest has no enzyme in it.','dig')];
+  let res=dAnalyze(s,use),circ=false;
+  /* A circle has no ends. Opened at the first cut it becomes the same molecule written as a line,
+     and the linear digest of that gives exactly the pieces the bench gets from the plasmid. */
+  if(d.sub&&d.sub.circular){
+    const f=firstCut(s,use);
+    if(f!=null){const r2=dAnalyze(s.slice(f)+s.slice(0,f),use);if(r2.plan){res=r2;circ=true}}
+  }
+  if(!res.plan)return [no(L,(res.enz&&res.enz.err)||(res.seq&&res.seq.err)||'This digest cannot be drawn.','dig')];
+  return [{mode:'dig',label:L,res:res,
+    sub:'Digest · '+res.g.n+' piece'+(res.g.n===1?'':'s')+(circ?' · the plasmid is opened at the first cut':'')}];
+}
+function pairScenes(d,L,m){
+  const fs=(d.frags||[]).map(seqOf).filter(x=>x);
+  if(fs.length<2)return [no(L,'This step needs two fragments before a junction can be drawn.',m)];
+  const out=[];
+  for(let i=0;i+1<fs.length;i++){
+    const lab=fs.length>2?L+' · junction '+(i+1):L;
+    const res=m==='gib'?gAnalyze(fs[i],fs[i+1]):soeAnalyze(fs[i],fs[i+1]);
+    if(!res.plan){out.push(no(lab,(res.ov&&res.ov.err)||(res.a&&res.a.err)||(res.b&&res.b.err)||'This junction cannot be drawn.',m));continue}
+    if(m==='soe')res.g.fillTotal=res.g.j0+(res.g.Lp-res.g.j1);
+    out.push({mode:m,label:lab,res:res,
+      sub:(m==='gib'?'Gibson · ':'SOE · ')+res.g.N+' nt shared end'});
+  }
+  return out;
+}
+function ligScenes(d,L){
+  const fs=(d.frags||[]).filter(f=>f&&f.seq);
+  if(fs.length<2)return [no(L,fs.length===1
+    ?'This ligation closes a single fragment into a circle on itself. The projector draws the junction between two fragments, so there is nothing for it to play here.'
+    :'A ligation needs two fragments before a junction can be drawn.','lig')];
+  const out=[];
+  for(let i=0;i+1<fs.length;i++){
+    const a=fs[i],b=fs[i+1],lab=fs.length>2?L+' · junction '+(i+1):L;
+    const ea=endInfo(a,'r'),eb=endInfo(b,'l');
+    const A=String(a.seq).toUpperCase(),B=String(b.seq).toUpperCase();
+    if(ea.n!==eb.n||ea.type!==eb.type){
+      out.push(no(lab,'The right end of “'+(a.name||'the first fragment')+'” and the left end of “'+(b.name||'the second')+'” are not the pair that joins here, so there is no junction to draw.','lig'));continue}
+    if(!/^[ACGT]+$/.test(A+B)){out.push(no(lab,'The projector draws A, T, C and G only.','lig'));continue}
+    const r=paLig(A,B,ea.n,ea.type);
+    if(!r){out.push(no(lab,'There is too little double-stranded DNA either side of this join to draw it.','lig'));continue}
+    out.push({mode:'lig',label:lab,res:r,sub:'Ligation · '+(ea.n?ea.n+' nt '+ea.type+' overhang':'blunt ends')});
+  }
+  return out;
+}
+function ggScene(d,L){
+  const parts=(d.frags||[]).map(seqOf).filter(x=>x),en=(d.enz||[])[0];
+  if(parts.length<2)return [no(L,'Golden Gate needs at least two parts.','gg')];
+  if(!T2S.some(x=>x.name===en))return [no(L,'The projector cuts with BsaI, BsmBI, BbsI or SapI. '+(en||'This enzyme')+' is not one of them, so this assembly is not drawn.','gg')];
+  const res=ggAnalyze(parts.join('\n'),en);
+  if(!res.plan)return [no(L,(res.parts&&res.parts.err)||(res.chain&&res.chain.err)||'This assembly cannot be drawn.','gg')];
+  return [{mode:'gg',label:L,res:res,sub:'Golden Gate · '+res.g.n+' parts · '+en}];
+}
+function pcaScene(d,L){
+  const os=(d.frags||[]).map(seqOf).filter(x=>x);
+  if(os.length<2)return [no(L,'PCA needs at least two oligos.','pca')];
+  const res=pcaAnalyze(os.join('\n'));
+  if(!res.plan)return [no(L,(res.tile&&res.tile.err)||(res.oligos&&res.oligos.err)||'This assembly cannot be drawn.','pca')];
+  return [{mode:'pca',label:L,res:res,sub:'PCA · '+res.g.n+' oligos · '+fmt(res.g.Lp)+' bp'}];
+}
+function sceneFor(d){
+  const L=d.label||'Step';
+  try{
+    if(d.op==='pcr')return pcrScene(d,L);
+    if(d.op==='digest')return digScene(d,L);
+    if(d.op==='gibson')return pairScenes(d,L,'gib');
+    if(d.op==='soe')return pairScenes(d,L,'soe');
+    if(d.op==='ligate')return ligScenes(d,L);
+    if(d.op==='goldengate')return ggScene(d,L);
+    if(d.op==='pca')return pcaScene(d,L);
+  }catch(e){return [no(L,'This step could not be worked out at the nucleotide scale.')]}
+  return [no(L,'The projector has no scene for this kind of step.')];
+}
+
+
+/* ---- what the projector is shown ----
+   A scene is one reaction with its molecules already worked out: {mode, res} where res is what
+   that reaction's analyzer returned, or {why} when the step cannot be drawn at this scale. */
+const FOLLOW={
+  pcr:[['off','Nothing',''],['fwd','Fwd','Follow the forward primer and its polymerase'],['rev','Rev','Follow the reverse primer and its polymerase']],
+  gib:[['off','Nothing',''],['top','Top','Follow the top strand through the junction'],['bot','Bottom','Follow the bottom strand through the junction']],
+  lig:[['off','Nothing',''],['jn','Junction','Keep the camera on the junction']],
+  dig:[['off','Nothing',''],['cut','Cut','Keep the camera on the first cut site']],
+  soe:[['off','Nothing',''],['top','Top','Follow the top strand as it is extended'],['bot','Bottom','Follow the bottom strand as it is extended']],
+  gg:[['off','Nothing',''],['jn','Junction','Keep the camera on the first junction']],
+  pca:[['off','Nothing',''],['gap','Gap','Follow the first gap as the polymerase fills it']]
+};
+const MODES=['pcr','gib','lig','dig','soe','gg','pca'];
+const KEYID={pcr:'keyPcr',gib:'keyGib',lig:'keyLig',dig:'keyDig',soe:'keySoe',gg:'keyGg',pca:'keyPca'};
+const MAPID={pcr:'mmPcr',gib:'mmGib',lig:'mmGib',dig:'mmN',soe:'mmGib',gg:'mmN',pca:'mmN'};
+const NAME={pcr:'PCR',gib:'Gibson assembly',lig:'ligation',dig:'restriction digest',soe:'SOE',gg:'Golden Gate assembly',pca:'polymerase cycling assembly'};
+const VIEW0={pcr:{follow:'fwd',v:-1},gib:{follow:'top',v:-1},lig:{follow:'jn',v:0},dig:{follow:'off',v:0},
+  soe:{follow:'top',v:-1},gg:{follow:'off',v:0},pca:{follow:'off',v:0}};
+
+function start(){if(!runSeq.length)return;seekTo(0);sim.playing=true}
+function setFollow(m){cam.follow=m;for(const x of $('follow').children)x.setAttribute('aria-pressed',x.dataset.f===m?'true':'false')}
+
+/* The app knows more restriction enzymes than the projector shipped with, and the user may have
+   defined more. Take every one whose site is literal and palindromic and whose two cuts mirror
+   each other, which is the shape the projector's digest and ligation scenes are built on. */
+function syncEnz(){
+  try{
+    const src=(typeof ENZYMES!=='undefined')?ENZYMES:null;
+    if(!src)return;
+    const rows=[];
+    for(const nm of Object.keys(src)){
+      const E=src[nm];if(!E||E.iis)continue;
+      const rec=String(E.rec||'').toUpperCase();
+      if(!/^[ACGT]+$/.test(rec)||rec!==revcomp(rec))continue;
+      if(E.cut5==null||E.cut3==null||E.cut3!==rec.length-E.cut5)continue;
+      if(E.cut5<0||E.cut5>rec.length)continue;
+      rows.push([nm,rec,E.cut5]);
+    }
+    if(rows.length)RENZ=enzTable(rows);
+  }catch(e){}
+}
+/* A ligation junction taken straight from two fragments the workbench has already cut, rather
+   than re-derived from a recognition site: the overhang is whatever the digest left, so this
+   works for blunt ends and for overhangs no palindromic enzyme would leave. */
+function paLig(a,b,k,type){
+  const top=a+b,L=top.length,tA=a.length;
+  const bA=type==='5′'?tA+k:type==='3′'?tA-k:tA,lo=Math.min(tA,bA),hi=Math.max(tA,bA);
+  if(lo<MIN_CORE||L-hi<MIN_CORE)return null;
+  const re=[];
+  for(const e of RENZ)for(let p=Math.max(0,hi-e.n+1);p<lo;p++)if(top.startsWith(e.site,p)){re.push(e.name);break}
+  const scar=re.length?'re-forms the '+re.join(' and ')+' site'+(re.length>1?'s':''):'is a scar that neither enzyme cuts again';
+  const g={Lp:L,tA:tA,bA:bA,lo:lo,hi:hi,k:k,type:type,ov:k?top.slice(lo,hi):'',re:re,scar:scar,
+    flip:type==='5′'?-1:1,map:[0,hi,lo,L-lo,lo,k]};
+  return {top:top,g:g,plan:makeLPlan(g)};
+}
+function fitAll(){
+  if(!model)return;
+  cam.f=cam.ft=(model.L-1)/2;fitZoom();cam.z=cam.zt=cam.zMin;
+}
+function show(i,keep){
+  if(i<0||i>=scenes.length)return;
+  cur=i;
+  const sc=scenes[i];
+  if(!keep){sim.tau=-1;sim.playing=false}
+  cache.ovon=undefined;cache.pron=undefined;
+  mode=MODES.indexOf(sc.mode)>=0?sc.mode:'pcr';
+  model=null;plan=null;holoWhy=sc.why||'';
+  const res=sc.res;
+  if(res&&res.top&&res.plan){
+    model=buildModel(res.top);
+    if(res.g)model.g=res.g;
+    plan=res.plan;
+    const v0=VIEW0[mode]||{follow:'off',v:0};
+    cam.follow=v0.follow;cam.v=cam.vt=v0.v;cam.touched=false;
+    fitAll();modelLabels();
+    if(mode==='pcr'){
+      const L=plan.L;
+      $('mmFwd').style.left=(100*plan.fS/L)+'%';$('mmFwd').style.width=(100*(plan.fE-plan.fS)/L)+'%';
+      $('mmRev').style.left=(100*plan.rS/L)+'%';$('mmRev').style.width=(100*(plan.rE-plan.rS)/L)+'%';
+      $('mmFwd').style.display=$('mmRev').style.display='';
+    }
+  }else if(mode==='pcr')$('mmFwd').style.display=$('mmRev').style.display='none';
+  for(const m of MODES)$(KEYID[m]).hidden=m!==mode;
+  for(const id of ['mmPcr','mmGib','mmN'])$(id).hidden=id!==MAPID[mode];
+  $('follow').innerHTML=(FOLLOW[mode]||FOLLOW.pcr).map(f=>'<button type="button" data-f="'+f[0]+'"'+(f[2]?' title="'+f[2]+'"':'')+'>'+f[1]+'</button>').join('');
+  setFollow(cam.follow);
+  cv.setAttribute('aria-label','Hologram of the '+NAME[mode]+' in '+(sc.label||'this step')+'. Scroll to zoom, drag to rotate, shift-drag to slide along the DNA.');
+  const k=runSeq.indexOf(i);
+  $('holoSub').textContent=(runSeq.length>1&&k>=0?'Step '+(k+1)+' of '+runSeq.length+' · ':'')+(sc.sub||'');
+  markTabs();
+}
+/* The run: which steps can be drawn, where each one sits on the clock, and what the clock is
+   showing right now. Everything else -- play, the scrubber, a tab -- moves runT and lets this
+   put the right molecule on stage. */
+function buildRun(){
+  runSeq=[];runStart=[];runTotal=0;runT=0;parked=false;
+  scenes.forEach((sc,i)=>{
+    if(!(sc.res&&sc.res.plan))return;
+    runSeq.push(i);runStart.push(runTotal);runTotal+=sc.res.plan.total+RUN_GAP;
+  });
+  if(runSeq.length)runTotal-=RUN_GAP;
+}
+function runIndexAt(t){
+  for(let k=runSeq.length-1;k>=0;k--)if(t>=runStart[k])return k;
+  return runSeq.length?0:-1;
+}
+function syncRun(){
+  if(!runSeq.length){fadeNow=1;return}
+  const k=runIndexAt(runT),i=runSeq[k],q=scenes[i].res.plan;
+  if(cur!==i)show(i,true);
+  sim.tau=clamp(runT-runStart[k],0,q.total);
+  // dim out over the first half of the hand-off and back in over the second
+  let f=1;
+  const over=runT-(runStart[k]+q.total),since=runT-runStart[k],half=RUN_GAP*0.5;
+  if(k<runSeq.length-1&&over>0)f=1-0.92*s01(over/half);
+  else if(k>0&&since<half)f=0.08+0.92*s01(since/half);
+  fadeNow=f;
+}
+function seekTo(t){parked=false;runT=clamp(t,0,runTotal);syncRun()}
+function markTabs(){
+  const bs=$('holoTabs').children;
+  for(let j=0;j<bs.length;j++){bs[j].setAttribute('aria-selected',String(j===cur));bs[j].tabIndex=j===cur?0:-1}
+}
+function drawTabs(){
+  $('holoTabs').innerHTML=scenes.map((s,j)=>
+    '<button type="button" class="h-tab'+(s.res&&s.res.plan?'':' z')+'" role="tab" data-i="'+j+'"'+
+    (s.why?' title="'+esc0(s.why)+'"':'')+'><span class="n">'+String(j+1).padStart(2,'0')+'</span>'+esc0(s.label||'Step')+'</button>').join('');
+  markTabs();
+}
+const esc0=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---- transport ---- */
+$('play').addEventListener('click',()=>{
+  if(!runSeq.length)return;
+  if(sim.playing&&!parked){sim.playing=false;return}
+  if(parked||runT>=runTotal)seekTo(parked?runT:0);
+  sim.playing=true;
+});
+$('restart').addEventListener('click',()=>{if(!runSeq.length)return;seekTo(0);sim.playing=true});
+$('speed').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sim.speed=parseFloat(b.dataset.s);for(const x of $('speed').children)x.setAttribute('aria-pressed',String(x===b))});
+$('follow').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setFollow(b.dataset.f)});
+$('zoom').addEventListener('input',e=>{cam.zt=cam.zMax-(e.target.value/1000)*(cam.zMax-cam.zMin);cam.touched=true});
+$('zNt').addEventListener('click',()=>{cam.zt=Math.min(cam.zMax,Math.log(26));cam.touched=true});
+$('zFit').addEventListener('click',()=>{cam.zt=cam.zMin});
+$('holoTabs').addEventListener('click',e=>{
+  const b=e.target.closest('[data-i]');if(!b)return;
+  const i=+b.dataset.i,k=runSeq.indexOf(i);
+  if(k>=0){seekTo(runStart[k]);sim.playing=true}
+  else{sim.playing=false;parked=true;show(i)}      // a step with nothing to draw is parked on
+});
+$('holoClose').addEventListener('click',()=>close_());
+wrap.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){close_();e.preventDefault()}
+  e.stopPropagation();                 // the workbench's own shortcuts stay out of the stage
+});
+
+/* ---- open and close ---- */
+function close_(){
+  if(wrap.hidden)return;
+  wrap.hidden=true;running=false;sim.playing=false;parked=false;
+  model=null;plan=null;scenes=[];cur=-1;runSeq=[];runStart=[];runBands=[];runTotal=0;runT=0;fadeNow=1;
+  document.documentElement.style.overflow='';
+}
+function open_(spec){
+  syncEnz();
+  scenes=[];
+  ((spec&&spec.steps)||[]).forEach(d=>{sceneFor(d).forEach(s=>scenes.push(s))});
+  if(!scenes.length)return false;
+  $('holoTitle').textContent=(spec&&spec.title)||'Experiment';
+  wrap.hidden=false;
+  document.documentElement.style.overflow='hidden';
+  drawTabs();
+  resize();
+  buildRun();
+  if(runSeq.length){cur=-1;syncRun()}else show(0);
+  buildProfile();
+  if(!running){running=true;last=0;requestAnimationFrame(frame)}
+  sim.playing=runSeq.length>0;
+  setTimeout(()=>{resize();if(model)fitAll();try{cv.focus({preventScroll:true})}catch(e){}},30);
+  return true;
+}
+new ResizeObserver(()=>{if(!wrap.hidden)resize()}).observe(viewEl);
+resize();
+return {open:open_,close:close_,isOpen:()=>!wrap.hidden};
 })();
 </script>
 
