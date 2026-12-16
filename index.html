@@ -642,7 +642,7 @@ body.inspoff .insp,body.inspoff .rsz-r{display:none}
   <header class="top" id="top">
     <div class="brand">
       <img id="brandMark" alt="" aria-hidden="true">
-      <span>Plasmid&amp;Anvil</span><small>v6.4 · plasmid bench</small>
+      <span>Plasmid&amp;Anvil</span><small>v6.5 · plasmid bench</small>
     </div>
     <div class="tb">
       <button class="btn only-narrow" id="btnLib" aria-controls="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h4v14H4zM10 5h4v14h-4zM16 6l3.5-1 3 13.5-3.5.8z"/></svg><span class="tl">Library</span></button>
@@ -1202,7 +1202,11 @@ const ENZYMES={
   XhoI:{rec:'CTCGAG',cut5:1,cut3:5}, SalI:{rec:'GTCGAC',cut5:1,cut3:5}, XbaI:{rec:'TCTAGA',cut5:1,cut3:5},
   SpeI:{rec:'ACTAGT',cut5:1,cut3:5}, NheI:{rec:'GCTAGC',cut5:1,cut3:5}, NcoI:{rec:'CCATGG',cut5:1,cut3:5},
   NdeI:{rec:'CATATG',cut5:2,cut3:4}, PstI:{rec:'CTGCAG',cut5:5,cut3:1}, KpnI:{rec:'GGTACC',cut5:5,cut3:1},
-  SacI:{rec:'GAGCTC',cut5:5,cut3:1}, NotI:{rec:'GCGGCCGC',cut5:2,cut3:6}, EcoRV:{rec:'GATATC',cut5:3,cut3:3}, SmaI:{rec:'CCCGGG',cut5:3,cut3:3}
+  SacI:{rec:'GAGCTC',cut5:5,cut3:1}, NotI:{rec:'GCGGCCGC',cut5:2,cut3:6}, EcoRV:{rec:'GATATC',cut5:3,cut3:3}, SmaI:{rec:'CCCGGG',cut5:3,cut3:3},
+  /* BglII is the BglBrick standard's own enzyme and C6 carries it; BseRI cuts two bases outside
+     its site and is the fourth rung of the EIPCR ladder. Both were in the bundled REBASE
+     databank and in neither table that can be run, which is the one place it matters. */
+  BglII:{rec:'AGATCT',cut5:1,cut3:5}, BseRI:{rec:'GAGGAG',cut5:16,cut3:14,iis:1}
 };
 const ENZ_OV=e=>e.cut3-e.cut5;
 const GG_ENZ=['BsaI','BsmBI','Esp3I','BbsI','SapI','AarI','PaqCI'];
@@ -2647,6 +2651,653 @@ function pca(oligos,minOv){
   return {seq:fu.seq,circular:false,features:fu.features,
     note:`PCA · ${fu.seq.length} bp · ${fu.n} oligos · overlaps ${fu.ovs.join('/')} nt${fu.flips?` · ${fu.flips} flipped`:''}`};
 }
+/* ---------- which buffer, from C6-Buffers ----------
+   An enzyme table says what an enzyme recognises and where it cuts. It does not say what to put
+   in the tube, and NEB has renamed every one of its four buffers at least once -- so a protocol
+   that says "NEB Buffer 2" sends somebody to a box that has no bottle with those words on it, and
+   three that would have worked. This is NEB's performance chart, the layer REBASE does not carry:
+   percent activity in each of the four buffers, which of them risk star activity, what to digest
+   at and whether heat kills the enzyme. Seventeen rows, transcribed by C6 from the 2023 chart, and
+   kept here as the strings the chart prints -- '100*', '<10' -- so a row can still be checked
+   against the chart by eye.
+   Three different nothings are kept apart, because a reader that collapses them recommends water:
+   an enzyme nobody has heard of, an enzyme with no row on the chart, and an enzyme whose numbers
+   were looked up and whose best buffer is not 100%. Only the last is a finding. */
+const NEB_BUFFERS={
+  'r1.1':{composition:'10 mM Bis-Tris-Propane-HCl, 10 mM MgCl₂, 100 µg/ml recombinant albumin',pH:'7.0 @ 25 °C'},
+  'r2.1':{composition:'50 mM NaCl, 10 mM Tris-HCl, 10 mM MgCl₂, 100 µg/ml recombinant albumin',pH:'7.9 @ 25 °C'},
+  'r3.1':{composition:'100 mM NaCl, 50 mM Tris-HCl, 10 mM MgCl₂, 100 µg/ml recombinant albumin',pH:'7.9 @ 25 °C'},
+  rCutSmart:{composition:'50 mM potassium acetate, 20 mM Tris-acetate, 10 mM magnesium acetate, 100 µg/ml recombinant albumin',pH:'7.9 @ 25 °C'}};
+const NEB_BUF4=['r1.1','r2.1','r3.1','rCutSmart'];
+/* Every name a protocol might still say. NEB discontinued the whole un-prefixed set on 2021-12-15,
+   and the ionic composition never changed down any of these chains -- only the protein and the
+   reducing agent did -- so an old protocol's buffer CHOICE is still right. It is a rename, not a
+   substitution, and nobody has to re-derive the digest. */
+const NEB_BUFFER_ALIASES={'NEBuffer 1':'r1.1','NEBuffer 1.1':'r1.1','NEBuffer 2':'r2.1','NEBuffer 2.1':'r2.1',
+  'NEBuffer 3':'r3.1','NEBuffer 3.1':'r3.1',
+  // NEBuffer 4 was never renamed to "4.1": NEB added BSA, dropped the DTT, and called it CutSmart.
+  'NEBuffer 4':'rCutSmart','CutSmart':'rCutSmart','CutSmart Buffer':'rCutSmart'};
+const NEB_BUFFER_LABELS={'r1.1':['NEBuffer 1','NEBuffer 1.1','r1.1'],'r2.1':['NEBuffer 2','NEBuffer 2.1','r2.1'],
+  'r3.1':['NEBuffer 3','NEBuffer 3.1','r3.1'],rCutSmart:['NEBuffer 4','CutSmart','CutSmart Buffer','rCutSmart']};
+/* A discontinued enzyme and the product that took over, kept apart from the rename table because
+   a successor is not the same molecule: BsaI-HFv2 is engineered, and answering a BsaI question
+   with HFv2's numbers without saying so puts a different protein's data under the name asked for. */
+const NEB_SUCCESSORS={BsaI:{now:'BsaI-HFv2',cat:'R3733',why:'BsaI (R0535) was discontinued on 2020-12-31.'},
+  BsmBI:{now:'BsmBI-v2',cat:'R0739',why:'BsmBI-v2 (R0739) replaces BsmBI (R0580).'}};
+const NEB_ACTIVITY={
+  EcoRI:{supplied:'U','r1.1':'25','r2.1':'100*','r3.1':'50',rCutSmart:'50*',incubate:'37 °C',inactivate:'65 °C',substrate:'λ DNA'},
+  'EcoRI-HF':{supplied:'rCutSmart','r1.1':'10','r2.1':'100','r3.1':'<10',rCutSmart:'100',incubate:'37 °C',inactivate:'65 °C',substrate:'λ DNA'},
+  BamHI:{supplied:'r3.1','r1.1':'75*','r2.1':'100*','r3.1':'100',rCutSmart:'100*',incubate:'37 °C',inactivate:'No',substrate:'λ DNA',note:'3'},
+  'BamHI-HF':{supplied:'rCutSmart','r1.1':'100','r2.1':'50','r3.1':'10',rCutSmart:'100',incubate:'37 °C',inactivate:'No',substrate:'λ DNA'},
+  BglII:{supplied:'r3.1','r1.1':'10','r2.1':'10','r3.1':'100',rCutSmart:'<10',incubate:'37 °C',inactivate:'No',substrate:'λ DNA'},
+  XhoI:{supplied:'rCutSmart','r1.1':'75','r2.1':'100','r3.1':'100',rCutSmart:'100',incubate:'37 °C',inactivate:'65 °C',substrate:'λ DNA (HindIII digest)',note:'b'},
+  EcoRV:{supplied:'r3.1','r1.1':'10','r2.1':'50','r3.1':'100',rCutSmart:'10',incubate:'37 °C',inactivate:'80 °C',substrate:'λ DNA'},
+  'EcoRV-HF':{supplied:'rCutSmart','r1.1':'25','r2.1':'100','r3.1':'100',rCutSmart:'100',incubate:'37 °C',inactivate:'65 °C',substrate:'λ DNA'},
+  PvuII:{supplied:'r3.1','r1.1':'50','r2.1':'100','r3.1':'100',rCutSmart:'100*',incubate:'37 °C',inactivate:'No',substrate:'λ DNA'},
+  'PvuII-HF':{supplied:'rCutSmart','r1.1':'<10','r2.1':'<10','r3.1':'<10',rCutSmart:'100',incubate:'37 °C',inactivate:'No',substrate:'λ DNA'},
+  PstI:{supplied:'r3.1','r1.1':'75','r2.1':'75','r3.1':'100',rCutSmart:'50*',incubate:'37 °C',inactivate:'80 °C',substrate:'λ DNA'},
+  'PstI-HF':{supplied:'rCutSmart','r1.1':'10','r2.1':'75','r3.1':'50',rCutSmart:'100',incubate:'37 °C',inactivate:'No',substrate:'λ DNA'},
+  XbaI:{supplied:'rCutSmart','r1.1':'<10','r2.1':'100','r3.1':'75',rCutSmart:'100',incubate:'37 °C',inactivate:'65 °C',substrate:'λ DNA'},
+  'SpeI-HF':{supplied:'rCutSmart','r1.1':'25','r2.1':'50','r3.1':'10',rCutSmart:'100',incubate:'37 °C',inactivate:'80 °C',substrate:'pXba-XbaI DNA'},
+  'BsaI-HFv2':{supplied:'rCutSmart','r1.1':'100','r2.1':'100','r3.1':'100',rCutSmart:'100',incubate:'37 °C',inactivate:'80 °C',substrate:'pXba DNA'},
+  'BsmBI-v2':{supplied:'r3.1','r1.1':'<10','r2.1':'50','r3.1':'100',rCutSmart:'25',incubate:'55 °C',inactivate:'80 °C',substrate:'λ DNA'},
+  BseRI:{supplied:'rCutSmart','r1.1':'100','r2.1':'100','r3.1':'75',rCutSmart:'100',incubate:'37 °C',inactivate:'80 °C',substrate:'λ DNA',note:'d'}};
+const NEB_NOTES={a:'Ligation is under 10%.',b:'Ligation is 25–75%.',c:'Recutting after ligation is under 5%.',
+  d:'Recutting after ligation is 50–75%.',
+  e:'Ligation and recutting after ligation do not apply — the enzyme nicks, is affected by methylation, or cuts outside its recognition sequence.',
+  1:'Star activity may result from extended digestion, high enzyme concentration, or glycerol over 5%.',
+  2:'Star activity may result from extended digestion.',
+  3:'Star activity may result from glycerol over 5%.'};
+// One cell of the chart: '100*' becomes a number, a star flag, and whether it was a '<' bound.
+function nebCell(raw){
+  const star=String(raw).endsWith('*'),t=star?String(raw).slice(0,-1):String(raw);
+  const below=t.startsWith('<');
+  return {raw:String(raw),percent:parseInt(below?t.slice(1):t,10),star:star,below:below};
+}
+/* A chart row belongs to a query if it IS the query or is a product of it: BsaI owns BsaI-HFv2,
+   SpeI owns SpeI-HF. Derived rather than listed, so a future -HFv3 is picked up by code that is
+   already written. The hyphen is what stops EcoRI claiming EcoRV. */
+function nebRows(name){
+  const q=String(name||'').trim();
+  return Object.keys(NEB_ACTIVITY).filter(k=>k===q||k.indexOf(q+'-')===0
+    ||((NEB_SUCCESSORS[q]||{}).now===k));
+}
+function nebProduct(product){
+  const row=NEB_ACTIVITY[product];if(!row)return null;
+  const activity={};NEB_BUF4.forEach(b=>activity[b]=nebCell(row[b]));
+  const ok=b=>!activity[b].star&&!activity[b].below;
+  return {product:product,supplied:row.supplied==='U'?'its own unique buffer':row.supplied,
+    suppliedIsStandard:row.supplied!=='U',activity:activity,
+    best:NEB_BUF4.filter(b=>ok(b)&&activity[b].percent===100),
+    workable:NEB_BUF4.filter(b=>ok(b)&&activity[b].percent>=50),
+    starRisk:NEB_BUF4.filter(b=>activity[b].star),
+    avoid:NEB_BUF4.filter(b=>activity[b].below||activity[b].percent<50),
+    incubate:row.incubate,inactivate:row.inactivate,heatKills:row.inactivate!=='No',
+    substrate:row.substrate,note:row.note?{code:row.note,says:NEB_NOTES[row.note]}:null};
+}
+function buffersFor(name){
+  const query=String(name||'').trim(),rows=nebRows(query),known=!!ENZYMES[query];
+  const products=rows.map(nebProduct).filter(Boolean);
+  const renamed=NEB_SUCCESSORS[query];
+  const say=[];
+  if(!products.length){
+    say.push(known
+      ? query+' is on no row of the performance chart carried here, so its activity in the four '
+        +'buffers was never looked up. That is a gap in this table and not a property of the '
+        +'enzyme — the databank entry names the buffer its supplier ships it in.'
+      : query+' is on no row of the performance chart carried here, and this app cannot digest '
+        +'with it either. A name that was not found, which is not the same as no buffer working.');
+    return {query:query,status:known?'nochart':'unknown',products:[],advice:say};
+  }
+  if(renamed)say.push(query+' is not what NEB ships any more — '+renamed.why+' The numbers below are '
+    +renamed.now+' (NEB #'+renamed.cat+'), an engineered enzyme and not the same protein, though it reads the same site.');
+  if(rows.indexOf(query)<0&&!renamed)say.push(query+' itself is on no row of the chart carried here: the numbers below are '
+    +rows.join(', ')+', a different product reading the same site. NEB still lists '+query
+    +' separately, so if that is what is in the freezer its cross-buffer activity was not looked up.');
+  products.forEach(p=>{
+    if(p.best.length){
+      const first=p.suppliedIsStandard&&p.best.indexOf(p.supplied)>=0?p.supplied:p.best[0];
+      say.push(p.product+': use '+first+' (100%'+(p.best.length>1?'; '+p.best.join(', ')+' all reach 100% clean':'')
+        +'). Digest at '+p.incubate+(p.heatKills?', kill at '+p.inactivate:' — heat inactivation does not work on it')+'.');
+    } else {
+      say.push(p.product+': no standard NEBuffer reaches 100% without risking star activity ('
+        +NEB_BUF4.map(b=>b+' '+p.activity[b].raw).join(', ')+'). It ships in '+p.supplied
+        +'. That is a measured finding and not missing data — use the supplied buffer, keep the digest short, or move to the HF product on the same site.');
+    }
+    if(p.starRisk.length)say.push('Star activity possible in '+p.starRisk.join(', ')
+      +(p.note?' — chart note '+p.note.code+': '+p.note.says:'')+'.');
+  });
+  return {query:query,status:renamed?'renamed':'found',products:products,advice:say};
+}
+/* What a buffer named in an old protocol is called on the bottle today, and every name a bottle
+   of it might carry. A shared freezer box is an archive rather than a catalogue: it accumulates
+   for a decade and nobody relabels anything, so answering "use r3.1" to somebody standing at an
+   old box is answering a question they cannot act on. */
+function currentBuffer(name){
+  const query=String(name||'').trim();
+  const key=query.replace(/^NEB\s*Buffer/i,'NEBuffer').replace(/^NEBuffer\s*/i,'NEBuffer ');
+  const current=NEB_BUFFERS[query]?query:(NEB_BUFFER_ALIASES[key]||NEB_BUFFER_ALIASES[query]||null);
+  if(!current)return {query:query,current:null,renamed:false,
+    note:'“'+query+'” is not one of NEB’s four buffer chains. Unrecognised here, which is not the same as saying no such buffer exists.'};
+  return {query:query,current:current,composition:NEB_BUFFERS[current].composition,pH:NEB_BUFFERS[current].pH,
+    labels:NEB_BUFFER_LABELS[current],renamed:current!==query,
+    note:current===query?query+' is the current name.'
+      :query+' is the old name for '+current+'. Same salts, same Mg²⁺, same pH — NEB only swapped the protein and dropped the DTT. The bottle in the box says '+current+'.'};
+}
+/* A double or triple digest: the buffer every enzyme in the set can work in, which is the
+   intersection of their workable lists and not the union of their best ones. Where there is no
+   such buffer that is a finding too, and the answer is then to digest separately. */
+function buffersForAll(names){
+  const asked=(names||[]).map(n=>String(n).trim()).filter(Boolean);
+  const looked=asked.map(n=>{const rows=nebRows(n);return {name:n,row:rows.length?nebProduct(rows[0]):null,isExact:rows.indexOf(n)>=0}});
+  const unanswerable=looked.filter(l=>!l.row).map(l=>l.name);
+  const usable=looked.filter(l=>l.row);
+  const grade=c=>c.star?{verdict:'caution',why:'may show star activity in this buffer'}
+    :c.below?{verdict:'no',why:'under '+c.percent+'% activity'}
+    :c.percent===100?{verdict:'ideal',why:'100% activity'}
+    :c.percent>=50?{verdict:'workable',why:c.percent+'% activity'}
+    :{verdict:'no',why:'only '+c.percent+'% activity'};
+  const per={};
+  NEB_BUF4.forEach(b=>{
+    const byEnz={};
+    usable.forEach(l=>{const g=grade(l.row.activity[b]);byEnz[l.name]={product:l.row.product,raw:l.row.activity[b].raw,verdict:g.verdict,why:g.why}});
+    const v=Object.keys(byEnz).map(k=>byEnz[k].verdict);
+    per[b]={alsoLabelled:NEB_BUFFER_LABELS[b],composition:NEB_BUFFERS[b].composition,byEnzyme:byEnz,
+      servesAll:v.length>0&&v.every(x=>x==='ideal'||x==='workable'),
+      allIdeal:v.length>0&&v.every(x=>x==='ideal')};
+  });
+  const shared=NEB_BUF4.filter(b=>per[b].servesAll),clean=NEB_BUF4.filter(b=>per[b].allIdeal);
+  const say=[],nm=usable.map(l=>l.name).join(', ');
+  const supplied=[...new Set(usable.map(l=>l.row.supplied))];
+  if(usable.length>1&&supplied.length===1&&NEB_BUFFERS[supplied[0]])
+    say.push('All of '+nm+' ship in '+supplied[0]+' — the buffer tube that came with each enzyme is the right one, so nothing has to be found in a shared box.');
+  if(unanswerable.length)say.push('No chart row here for '+unanswerable.join(', ')
+    +', so their cross-buffer activity was never looked up. They are left out of the verdicts below rather than counted as failing.');
+  clean.forEach(b=>say.push(b+' — 100% for all of '+nm+'. On an older bottle this is labelled '
+    +NEB_BUFFER_LABELS[b].slice(0,-1).join(' or ')+'.'));
+  shared.filter(b=>clean.indexOf(b)<0).forEach(b=>say.push(b+' — workable but not ideal: '
+    +Object.keys(per[b].byEnzyme).map(e=>e+' '+per[b].byEnzyme[e].raw).join(', ')
+    +'. Also labelled '+NEB_BUFFER_LABELS[b].slice(0,-1).join(' or ')+'.'));
+  if(!shared.length&&usable.length)say.push('No single NEBuffer serves all of them — a measured finding, not a failed lookup. Digest separately, each in its own best buffer: '
+    +usable.map(l=>l.name+' in '+(l.row.best[0]||l.row.workable[0]||l.row.supplied)).join(', ')+'.');
+  NEB_BUF4.filter(b=>shared.indexOf(b)<0).forEach(b=>{
+    const bad=Object.keys(per[b].byEnzyme).filter(e=>['ideal','workable'].indexOf(per[b].byEnzyme[e].verdict)<0);
+    if(bad.length)say.push('Not '+b+' — '+bad.map(e=>e+' '+per[b].byEnzyme[e].raw+' ('+per[b].byEnzyme[e].why+')').join(', ')+'.');
+  });
+  return {enzymes:usable.map(l=>({asked:l.name,answeredWith:l.row.product,isExact:l.isExact,supplied:l.row.supplied})),
+    perBuffer:per,shared:shared,sharedClean:clean,unanswerable:unanswerable,advice:say};
+}
+/* ---------- oligo and gene design, from C6 ----------
+   C6-Multiplatform designs oligos as well as simulating them, and none of that had a home here.
+   What follows is C6-Oligos and C6-Gene, function for function: the annealing picker everything
+   else is built on, the three assembly standards, the junction oligo, the RBS library, the two
+   synthon splits, and the two gene-level operations. The scoring is C6's own arithmetic, so an
+   oligo designed here is the oligo C6 designs from the same sequence. Where this departs from the
+   reference the comment says so and why, and every place it does is somewhere C6 either throws,
+   never returns, or answers differently each time it is asked. */
+const dsGC=s=>s.length?((s.match(/[GC]/g)||[]).length/s.length):0;
+function dsBalance(s){const c={A:0,C:0,G:0,T:0};for(const ch of s)if(ch in c)c[ch]++;
+  let sc=1;for(const b in c){if(!c[b])return 0;sc*=c[b]/s.length}return 4*Math.pow(sc,1/4)}
+function dsMaxRep(s){let last='',run=0,mx=0;
+  for(let i=0;i<s.length;i++){if(s[i]===last){run++;if(run>mx)mx=run}else{last=s[i];run=1}}return mx}
+/* Five criteria worth a point each -- a G or C at either end, 50-65% GC, all four bases present
+   and none of them dominant, no run of more than three identical bases -- less half a point for
+   every base away from twenty. Copied including the length penalty, because the whole point of
+   copying it is that both programs pick the same stretch to anneal over. */
+function annealScore(s){
+  let sc=0;
+  if(s[0]==='G'||s[0]==='C')sc++;
+  if(s[s.length-1]==='G'||s[s.length-1]==='C')sc++;
+  const gc=dsGC(s);if(gc>=0.5&&gc<=0.65)sc++;
+  if(dsBalance(s)>0.75)sc++;
+  if(dsMaxRep(s)<=3)sc++;
+  sc-=Math.abs(s.length-20)/2;
+  return Math.max(0,sc/5);
+}
+const DES_AMIN=18,DES_AMAX=25;
+/* The best 18-25 nt stretch to anneal over. lock5 holds it to the 5' end of the sequence, lock3
+   to the 3' end; both at once is not something a primer can be, and C6 throws on it too. */
+function findAnneal(seq,lock5,lock3){
+  const s=cleanSeq(seq);
+  if(lock5&&lock3)throw{msg:'Both ends cannot be locked at once: that is not a primer.'};
+  if(s.length<DES_AMIN)throw{msg:'An annealing region needs at least '+DES_AMIN+' bases, and this sequence has '+s.length+'.'};
+  let best='',bs=-1;
+  const score=a=>{if(a.length<DES_AMIN)return;const sc=annealScore(a);if(sc>bs){bs=sc;best=a}};
+  if(lock5){for(let e=DES_AMIN;e<=DES_AMAX;e++)score(s.substring(0,e))}
+  else if(lock3){for(let a=s.length-DES_AMAX;a<s.length-DES_AMIN;a++)score(s.substring(Math.max(0,a)))}
+  else{for(let a=0;a<s.length-DES_AMIN;a++)for(let i=a+DES_AMIN;i<s.length;i++)score(s.substring(a,i))}
+  if(!best)throw{msg:'No annealing region could be found in this sequence.'};
+  return {seq:best,score:bs,tm:tm(best),gc:dsGC(best),at:s.indexOf(best)};
+}
+const annealOf=(seq,l5,l3)=>findAnneal(seq,l5,l3).seq;
+/* The three assembly standards. Each returns the forward oligo, the reverse oligo, the synthon to
+   order as synthesis and the linear gBlock -- C6's F, R, S and G in one call, because the four are
+   one design and seeing them apart is how a tail ends up on only one of them. Lower case in a
+   returned sequence is C6's own and means what it means on a primer: bases that anneal to nothing,
+   carried for the enzyme's sake. */
+function desBglBrick(seq){
+  const s=cleanSeq(seq);
+  return {standard:'BglBrick',
+    F:'ccata'+'AGATCT'+annealOf(s,true,false),
+    R:'catca'+'CTCGAGttaGGATCC'+revcomp(annealOf(s,false,true)),
+    S:'GAATTCatgAGATCT'+s+'GGATCCtaaCTCGAG',
+    G:'ccataGAATTCatgAGATCT'+s+'GGATCCtaaCTCGAGtaacg',
+    ends:'BglII (AGATCT) at the 5′ end and BamHI (GGATCC) at the 3′, with EcoRI and XhoI outside them'};
+}
+function desBioBrick(seq,isCDS){
+  const s=cleanSeq(seq),lead=isCDS?'':'Ag';
+  return {standard:'BioBrick RFC[10]',
+    F:'gacttGAATTCgcggccgctTCTAG'+lead+annealOf(s,true,false),
+    R:'catca'+'ACTAGTa'+revcomp(annealOf(s,false,true)),
+    S:'GAATTCgcggccgctTCTAG'+lead+s+'tACTAGTagcggccgCTGCAG',
+    G:'ccataGAATTCgcggccgctTCTAG'+s+'tACTAGTagcggccgCTGCAGcatcg',
+    ends:'the RFC[10] prefix (EcoRI, NotI, XbaI) and suffix (SpeI, NotI, PstI)'
+      +(isCDS?'; as a coding sequence the prefix ends TCTAG, so the ATG follows straight on'
+             :'; as a non-coding part the prefix carries the extra Ag that keeps the scar in frame')};
+}
+const MOCLO_STICKY={UC:['TACT','AAGC'],TP:['GCTT','AGTA'],SP:['AATG','ACCT'],U:['TACT','CATT'],
+  C:['AGGT','AAGC'],T:['GCTT','AGCG'],P:['GGAG','AGTA']};
+const MOCLO_PART=[['P','Promoter'],['U','5′ UTR, a ribosome binding site'],['C','CDS, a coding sequence'],
+  ['T','Terminator'],['SP','Secretion tag'],['UC','RBS and CDS already joined'],
+  ['TP','Terminator and promoter already joined']];
+function desMoClo(seq,partType){
+  const s=cleanSeq(seq),st=MOCLO_STICKY[partType];
+  if(!st)throw{msg:'MoClo needs a part type: one of '+Object.keys(MOCLO_STICKY).join(', ')+'.'};
+  return {standard:'MoClo, part type '+partType,
+    F:'ccata'+'GGTCTCa'+st[0]+annealOf(s,true,false),
+    R:'catca'+'GGTCTCt'+st[1]+revcomp(annealOf(s,false,true)),
+    S:'GGTCTCt'+st[0]+s+revcomp(st[1])+'aGAGACC',
+    G:'ccataGGTCTCt'+st[0]+s+revcomp(st[1])+'aGAGACCtaacg',
+    ends:'BsaI sites facing inward, releasing the part with '+st[0]+' on the left and '+st[1]
+      +' on the right — the fusion sites MoClo gives a '+partType+' part'};
+}
+/* The oligo that fuses two sequences by homology: half of it anneals to the end of the first and
+   half to the start of the second, which is what SOEing, Gibson and yeast recombination all join
+   on. Both strands come back, since which one you order depends on which fragment you amplify. */
+function desGeneJoin(fiveSeq,threeSeq){
+  const a=findAnneal(fiveSeq,false,true),b=findAnneal(threeSeq,true,false);
+  const F=a.seq+b.seq;
+  return {F,R:revcomp(F),up:a,down:b,
+    note:a.seq.length+' nt from the end of the first piece and '+b.seq.length
+      +' nt from the start of the second, Tm '+Math.round(tm(F))+' °C over the whole '+F.length+'-mer'};
+}
+// How many sequences a degenerate stretch stands for: the product of what each code allows.
+function desDegCount(s){let n=1;for(const c of cleanSeq(s)){const m=IUPAC[c]||1;let b=0;
+  for(let k=0;k<4;k++)if(m&(1<<k))b++;n*=(b||1)}return n}
+/* A ribosome binding site library as a MoClo UC part. The degenerate stretch is C6's: three bases
+   of the native leader, NVWGGRD across the Shine-Dalgarno, then the leader's last seven bases as
+   they were -- so the library varies where it matters and keeps the context it sits in. */
+function desRbsLib(orf,utr){
+  let o=cleanSeq(orf);const u=cleanSeq(utr);
+  if(o.length%3)throw{msg:'The coding sequence has to be a whole number of codons; this one is '+o.length+' bases.'};
+  if(!['ATG','GTG','CTG','TTG'].includes(o.slice(0,3)))throw{msg:'That sequence does not start on a start codon, so there is no coding sequence to build a ribosome binding site for.'};
+  if(u.length<17)throw{msg:'The 5′ UTR has to be at least 17 bases: the library is written across its last seventeen.'};
+  if(!['TAA','TGA','TAG'].includes(o.slice(-3)))o+='TAA';
+  if(!o.startsWith('ATG'))o='A'+o.slice(1);
+  const rbs=u.substring(u.length-17,u.length-14)+'NVWGGRD'+u.substring(u.length-7);
+  return {rbs,orf:o,
+    F:'ccata'+'GGTCTCa'+'TACT'+rbs.toLowerCase()+annealOf(o,true,false),
+    R:'catca'+'GGTCTCt'+'AAGC'+revcomp(annealOf(o,false,true)),
+    S:'GGTCTCt'+'TACT'+rbs.toLowerCase()+o+'GCTT'+'aGAGACC',
+    G:'ccataGGTCTCt'+'TACT'+rbs.toLowerCase()+o+'GCTT'+'aGAGACCtgatg',
+    members:desDegCount(rbs)};
+}
+/* Splitting a synthon into oligos to order. PCA's oligos alternate strands and overlap at a scored
+   annealing region; LCA's tile both strands end to end and are sealed by ligase. Both are C6's,
+   including PCA choosing its overlaps by score rather than by position.
+   WHERE THIS DEPARTS FROM C6: C6 reads each overlap's position back with indexOf over the whole
+   synthon, which finds the first copy of that stretch anywhere rather than the one it was taken
+   from, so a repeated 18-mer places an oligo in the wrong place and says nothing. The window is
+   searched from its own start here. C6 also indexes past the end of its own list on a synthon short
+   enough to give fewer than four chunks, which is a crash rather than an answer; this says what the
+   minimum is instead. */
+const DES_PCA_MIN=120;
+function desPca(synthon){
+  const s=cleanSeq(synthon);
+  if(s.length<DES_PCA_MIN)throw{msg:'PCA needs a synthon of at least '+DES_PCA_MIN+' bases to split into four oligos; this one is '+s.length+'. Order it as one oligo and its complement instead.'};
+  let chunks=Math.round(s.length/25);if(chunks%2)chunks++;
+  const size=Math.round(s.length/chunks),idx=[];
+  for(let i=size;i<s.length-size;i+=size){
+    const from=Math.max(0,i-12),win=s.substr(from,24);
+    const a=annealOf(win,false,false);
+    const start=from+win.indexOf(a);
+    idx.push([start,start+a.length]);
+  }
+  if(idx.length<2)throw{msg:'This synthon is too short to overlap into more than one oligo.'};
+  const oligos=[];
+  for(let i=0;i<idx.length;i++){
+    if(i===0){oligos.push({strand:1,seq:s.substring(0,idx[1][1])});continue}
+    if(i===idx.length-1){oligos.push({strand:-1,seq:revcomp(s.substring(idx[i][0]))});continue}
+    const piece=s.substring(idx[i][0],idx[i+1][1]);
+    oligos.push(i%2===0?{strand:1,seq:piece}:{strand:-1,seq:revcomp(piece)});
+  }
+  return {method:'PCA',oligos,overlaps:idx.map(p=>p[1]-p[0]),
+    note:oligos.length+' oligos, alternating strands, overlapping at '+idx.length+' scored annealing regions'};
+}
+function desLca(synthon){
+  const s=cleanSeq(synthon);
+  if(s.length<75)throw{msg:'LCA needs a synthon of at least 75 bases; shorter than that is one oligo and its complement.'};
+  /* C6's chunk count, and it is deliberately left fractional: a 720-mer gives 14.5, the loop
+     therefore runs fifteen times and the chunk size is the floor of 720/14.5 rather than of
+     720/15. Rounding it first shortens every oligo by a base. */
+  const mod=(s.length-25)%50;let n=(s.length-mod)/50;
+  if(mod>25)n++;else if(mod<-25)n--;
+  if(n<1)n=1;
+  const size=Math.floor(s.length/n),rc=revcomp(s),oligos=[];
+  for(let i=0;i<n;i++)oligos.push({strand:1,seq:s.substring(i*size,i*size+size)});
+  for(let i=0;i<n;i++)oligos.push({strand:-1,seq:rc.substring(i*size,i*size+size)});
+  return {method:'LCA',oligos,overlaps:[],
+    note:oligos.length+' oligos: '+n+' tiling the top strand and '+n+' tiling the bottom, ligated end to end'};
+}
+/* ---------- gene level ----------
+   C6's codon usage table: the common E. coli choices per amino acid, in its order, and the first
+   entry is what back-translation uses. Isoleucine's ATA is missing from it, as in C6 -- it is the
+   rare one, and leaving it out only narrows what a swap may choose. */
+const CODON_USE={F:['TTT','TTC'],S:['TCT','TCC','TCA','TCG','AGT','AGC'],Y:['TAT','TAC'],C:['TGT','TGC'],
+  L:['TTA','TTG','CTT','CTC','CTA','CTG'],P:['CCT','CCC','CCA','CCG'],H:['CAT','CAC'],
+  R:['CGT','CGC','CGA','CGG','AGA','AGG'],Q:['CAA','CAG'],I:['ATT','ATC'],T:['ACT','ACC','ACA','ACG'],
+  N:['AAT','AAC'],K:['AAA','AAG'],M:['ATG'],W:['TGG'],A:['GCT','GCC','GCA','GCG'],
+  V:['GTT','GTC','GTA','GTG'],D:['GAT','GAC'],E:['GAA','GAG'],G:['GGT','GGC','GGA','GGG']};
+function desBackTranslate(peptide){
+  const p=String(peptide||'').toUpperCase().replace(/[^A-Z*]/g,'');
+  if(!p)throw{msg:'Type a peptide first.'};
+  const bad=[...p].find(c=>c!=='*'&&!CODON_USE[c]);
+  if(bad)throw{msg:'“'+bad+'” is not an amino acid letter this table knows. Use the twenty single letters, and * for a stop.'};
+  return [...p].map(c=>c==='*'?'TAA':CODON_USE[c][0]).join('');
+}
+const desSiteList=names=>{const out=[];(names||[]).forEach(n=>{const e=ENZYMES[n];if(!e)return;
+  out.push({name:n,site:e.rec});const rc=revcomp(e.rec);if(rc!==e.rec)out.push({name:n,site:rc})});return out};
+const desCountSites=(seq,sites)=>{let n=0;sites.forEach(s=>{let i=seq.indexOf(s.site);
+  while(i>=0){n++;i=seq.indexOf(s.site,i+1)}});return n};
+/* Clear restriction sites out of a coding sequence by changing codons and never the protein.
+   WHERE THIS DEPARTS FROM C6: C6 picks both the codon to change and its replacement at random, so
+   the same input gives a different answer each time and nobody can reproduce an order; and where
+   the only codon inside a site is a methionine or a tryptophan, which have one codon each, its
+   "keep drawing until it differs" loop never finishes. This walks the window in order, takes the
+   first synonymous swap that leaves fewer sites than it found, and where a site has no synonymous
+   escape at all it says which site rather than spinning. The protein is checked against the one it
+   started with before the answer is handed back. */
+function desRemoveSites(orf,enzNames){
+  let s=cleanSeq(orf);
+  if(!s)throw{msg:'Drop a coding sequence in first.'};
+  if(/[^ACGT]/.test(s))throw{msg:'Codon swapping needs an unambiguous sequence: A, C, G and T only, since a degenerate position has no one codon to swap.'};
+  if(s.length%3)throw{msg:'A coding sequence has to be a whole number of codons; this one is '+s.length+' bases.'};
+  const sites=desSiteList(enzNames&&enzNames.length?enzNames:['BsaI','BsmBI']);
+  if(!sites.length)throw{msg:'Choose at least one enzyme whose sites should go.'};
+  let stop='';const tail=s.slice(-3);
+  if(['TAA','TGA','TAG'].includes(tail)){stop=tail;s=s.slice(0,-3)}
+  const cods=s.match(/.{3}/g)||[],aa=translate(s);
+  if(aa.includes('*'))throw{msg:'There is a stop codon inside this sequence, so it is not one open reading frame.'};
+  const changed=[],stuck=[];
+  const before=desCountSites(s+stop,sites);
+  for(let guard=0;guard<2000;guard++){
+    const cur=cods.join('');
+    let found=null;
+    for(const st of sites){const at=cur.indexOf(st.site);if(at>=0&&(!found||at<found.at))found={name:st.name,site:st.site,at}}
+    if(!found)break;
+    const was=desCountSites(cur,sites);
+    const first=Math.floor(found.at/3),last=Math.floor((found.at+found.site.length-1)/3);
+    let done=false;
+    for(let i=first;i<=last&&!done;i++){
+      for(const alt of (CODON_USE[aa[i]]||[])){
+        if(alt===cods[i])continue;
+        const keep=cods[i];cods[i]=alt;
+        if(desCountSites(cods.join(''),sites)<was){
+          changed.push({codon:i+1,aa:aa[i],from:keep,to:alt,enzyme:found.name,site:found.site});
+          done=true;break;
+        }
+        cods[i]=keep;
+      }
+    }
+    if(!done){stuck.push({enzyme:found.name,site:found.site,at:found.at+1});break}
+  }
+  const body=cods.join('');
+  return {seq:body+stop,changed,stuck,protein:aa,before,
+    left:desCountSites(body+stop,sites),
+    checked:translate(body)===aa};
+}
+/* ---------- is this the molecule the map says it is? ----------
+   C6's mapMatch, which exists because a plasmid has no first base: the same DNA written from a
+   different origin, or off the other strand, is the same DNA, and a plain string comparison calls
+   that a difference. Two molecules match when one is a rotation of the other or of its reverse
+   complement; when they differ, the two are aligned on a 24 bp anchor first, so the answer is the
+   base where they part company rather than "they differ at position 1". An anchor that occurs more
+   than once in the map would align the wrong copy, so anchors are tried along the map until one is
+   unique, and a result that had to settle for a repeated one says so. */
+const MAP_ANCHOR=24,MAP_STRIDE=60;
+function mapOccurrences(doubled,q,limit){const out=[];
+  for(let i=doubled.indexOf(q);i>=0&&i<limit;i=doubled.indexOf(q,i+1))out.push(i);return out}
+function mapWalk(doubled,len,start,M,delta,orientation,ambiguous){
+  const aligned=doubled.slice(start,start+len);
+  const note=ambiguous?'every anchor tried occurs more than once — the molecule is repetitive — so this alignment is one of several and the position is approximate':'';
+  const n=Math.min(aligned.length,M.length);
+  for(let k=0;k<n;k++)if(aligned[k]!==M[k])
+    return {status:'differs',delta,orientation,at:k+1,simulated:aligned[k],map:M[k],note};
+  return {status:'differs',delta,orientation,at:n+1,
+    simulated:aligned[n]||'(end)',map:M[n]||'(end)',note};
+}
+function compareToMap(productSeq,mapSeq,circular){
+  const P=cleanSeq(productSeq),M=cleanSeq(mapSeq),delta=P.length-M.length;
+  if(!P||!M)throw{msg:'Both a product and a map are needed.'};
+  if(!circular){
+    if(P===M)return {status:'match',orientation:'same strand',delta:0,note:''};
+    if(revcomp(P)===M)return {status:'match',orientation:'reverse complement',delta:0,note:''};
+    for(const pair of [[P,'same strand'],[revcomp(P),'reverse complement']]){
+      const strand=pair[0],n=Math.min(strand.length,M.length);
+      for(let k=0;k<n;k++)if(strand[k]!==M[k])
+        return {status:'differs',delta,orientation:pair[1],at:k+1,simulated:strand[k],map:M[k],note:''};
+    }
+    return {status:'differs',delta,orientation:'same strand',at:Math.min(P.length,M.length)+1,
+      simulated:P[M.length]||'(end)',map:M[P.length]||'(end)',note:''};
+  }
+  if(P.length===M.length){
+    if((P+P).includes(M))return {status:'match',orientation:'same strand',delta:0,note:''};
+    const R=revcomp(P);
+    if((R+R).includes(M))return {status:'match',orientation:'reverse complement',delta:0,note:''};
+  }
+  for(const pair of [[P,'same strand'],[revcomp(P),'reverse complement']]){
+    const strand=pair[0],orientation=pair[1],doubled=strand+strand;
+    let fallback=null;
+    for(let off=0;off+MAP_ANCHOR<=M.length;off+=MAP_STRIDE){
+      const hits=mapOccurrences(doubled,M.slice(off,off+MAP_ANCHOR),strand.length);
+      if(!hits.length)continue;
+      const start=((hits[0]-off)%strand.length+strand.length)%strand.length;
+      if(hits.length>1){if(!fallback)fallback={start:start,ambiguous:true};continue}
+      return mapWalk(doubled,strand.length,start,M,delta,orientation,false);
+    }
+    if(fallback)return mapWalk(doubled,strand.length,fallback.start,M,delta,orientation,true);
+  }
+  return {status:'differs',delta,orientation:null,at:null,
+    note:'the two share no common '+MAP_ANCHOR+' bp stretch, so they could not be aligned at all'};
+}
+/* ---------- where does this oligo sit on this molecule? ----------
+   The question that follows every construct and has no other tool: the sequencing primer you were
+   going to use -- is it in there, which way does it read, and is there only one place it could
+   bind. Two sites give an unreadable trace, and nothing about the construct itself would tell you.
+   Built on the same anneal3 the PCR step uses, so the answer agrees with what a PCR would do. */
+function primerSites(primer,tmpl){
+  const p=cleanSeq(primer);
+  if(p.length<PRIME_MIN)throw{msg:'An oligo has to be at least '+PRIME_MIN+' bases for a site to mean anything; this one is '+p.length+'.'};
+  const top=cleanSeq(tmpl.seq),L=top.length;
+  if(!L)throw{msg:'That molecule has no sequence.'};
+  const search=tmpl.circular?top+top:top,rc=revcomp(search);
+  const out=[];
+  for(let k=Math.min(p.length,60);k>=PRIME_MIN;k--){
+    const suf=p.slice(p.length-k);
+    const scan=(hay,dir)=>{let i=nIndexOf(hay,suf,0);
+      while(i>=0&&out.length<40){
+        const at=dir>0?i:(search.length-i-k);
+        if(at<L){
+          const from=at%L;
+          if(!out.some(o=>o.at===from&&o.dir===dir))
+            out.push({at:from,end:(at+k)%(L||1),dir:dir,k:k,tail:p.length-k,
+              reads:dir>0?'rightwards along the top strand':'leftwards along the bottom strand'});
+        }
+        i=nIndexOf(hay,suf,i+1);
+      }};
+    scan(search,1);scan(rc,-1);
+    if(out.length)break;
+  }
+  out.sort((a,b)=>a.at-b.at);
+  return {sites:out,len:p.length,tm:tm(p),gc:dsGC(p),
+    unique:out.length===1,circular:!!tmpl.circular,length:L};
+}
+/* ---------- EIPCR site-directed mutagenesis, from C6's labplanner ----------
+   Inverse PCR right round a plasmid with a Type IIS tail on each primer, so the product closes back
+   on itself through one 4 bp overhang, and whatever you write between that overhang and the
+   annealing region replaces the window you chose. Fixed bases make one clone; degenerate codes make
+   a library. The enzyme is the first in the ladder whose site is absent from the template, because
+   a second site anywhere would cut the product somewhere nobody intended, and the overhang is held
+   one to five bases clear of a degenerate window -- a sticky end right beside an N biases which
+   members ligate, and nothing downstream can separate that from biology. */
+/* WHERE THIS DEPARTS FROM C6: C6's ladder runs BsaI, BsmBI, BbsI, BseRI, AarI, SapI and hangs a
+   single spacer base off every site. Two of those cannot do the job the design asks of them --
+   SapI leaves a three-base overhang and BseRI a two-base 3' one, so neither closes a four-base
+   sticky end -- and BbsI and AarI cut two and four bases past their sites rather than one, so a
+   single spacer base puts the cut inside the overhang. The ladder here is the enzymes that leave
+   a four-base 5' overhang, and the spacer is as long as the enzyme's own reach. */
+const EIPCR_LADDER=['BsaI','BsmBI','Esp3I','BbsI','AarI','PaqCI'];
+const eipcrTail=n=>{const e=ENZYMES[n];return e.rec+'a'.repeat(Math.max(1,e.cut5-e.rec.length))};
+function eipcrEnzyme(seq,order){
+  const s=cleanSeq(seq);
+  for(const n of (order||EIPCR_LADDER)){
+    const e=ENZYMES[n];if(!e||ENZ_OV(e)!==4)continue;
+    if(!s.includes(e.rec)&&!s.includes(revcomp(e.rec)))return {name:n,site:e.rec};
+  }
+  return null;
+}
+function eipcrOverhangs(seq,winStart,winEnd,degenerate,maxGap){
+  const s=cleanSeq(seq),mg=maxGap==null?5:maxGap,out=[];
+  for(const side of ['left','right']){
+    for(let gap=degenerate?1:0;gap<=mg;gap++){
+      const start=side==='left'?winStart-1-gap-4:winEnd+gap;
+      const oh=s.slice(start,start+4);
+      if(start<0||oh.length!==4||/[^ACGT]/.test(oh))continue;
+      if(oh===revcomp(oh))continue;
+      const g=(oh.match(/[GC]/g)||[]).length;
+      if(g<1||g>3)continue;
+      out.push({overhang:oh,side:side,gap:gap,start:start+1,end:start+4,score:(g===2?2:1)-gap*0.1});
+    }
+  }
+  return out.sort((a,b)=>b.score-a.score);
+}
+/* The pair of oligos, and the molecule they should give. The forward one starts at the overhang,
+   carries whatever is being put in, and anneals to the template just past the window; the reverse
+   one goes the other way round the plasmid from just before the overhang. The predicted product is
+   written out here so the card can run the design forwards through this app's own PCR, digest and
+   ligation and compare -- which is how every reverse-engineering card in this app is checked. */
+function eipcrDesign(tmpl,winStart,winEnd,replacement,opts){
+  const o=opts||{};
+  const s=cleanSeq(tmpl.seq),L=s.length;
+  if(!tmpl.circular)throw{msg:'EIPCR goes right round a plasmid, so the template has to be circular.'};
+  if(!(winStart>=1&&winEnd<=L&&winEnd>=winStart))throw{msg:'The window has to lie inside the plasmid: 1 to '+L+'.'};
+  if(L<200)throw{msg:'A plasmid of at least 200 bp is needed to amplify right round.'};
+  const repl=cleanSeq(replacement||'');
+  const deg=/[^ACGT]/.test(repl);
+  const enz=o.enzyme&&ENZYMES[o.enzyme]?{name:o.enzyme,site:ENZYMES[o.enzyme].rec}:eipcrEnzyme(s,o.order);
+  if(!enz)throw{msg:'Every Type IIS enzyme in the ladder already cuts this plasmid, so none of them can close the product. Clear a site first.'};
+  if(!ENZYMES[enz.name]||!ENZYMES[enz.name].iis||ENZ_OV(ENZYMES[enz.name])!==4)
+    throw{msg:enz.name+' does not leave a four-base 5′ overhang, so it cannot close a product on a designed sticky end.'};
+  const tail=eipcrTail(enz.name).toUpperCase(),pad='CCAAA';
+  const cands=eipcrOverhangs(s,winStart,winEnd,deg,o.maxGap);
+  if(!cands.length)throw{msg:'No usable 4 bp overhang sits within five bases of that window: every candidate is palindromic, all GC, all AT, or runs into an ambiguous base. Move the window a base or two.'};
+  // The 60 bases of top strand ending just before `at` (1-based), wrapping round the origin.
+  const upto=at=>(s+s+s).slice(L+at-1-60,L+at-1);
+  const designs=[];
+  for(const c of cands.slice(0,o.all?cands.length:4)){
+    try{
+      if(c.side==='left'){
+        const keep=s.slice(c.end,winStart-1);                 // between the overhang and the window
+        const fa=findAnneal(s.slice(winEnd,winEnd+60)||s,true,false);
+        const ra=findAnneal(upto(c.start),false,true);
+        designs.push({overhang:c.overhang,side:c.side,gap:c.gap,at:[c.start,c.end],score:c.score,
+          enzyme:enz.name,degenerate:deg,members:deg?desDegCount(repl):1,
+          F:pad+tail+c.overhang+keep+repl+fa.seq,
+          R:pad+tail+revcomp(c.overhang)+revcomp(ra.seq),
+          fwdAnneal:fa,revAnneal:ra,
+          product:c.overhang+keep+repl+s.slice(winEnd)+s.slice(0,c.start-1)});
+      } else {
+        const keep=s.slice(winEnd,c.start-1);                 // between the window and the overhang
+        const fa=findAnneal(s.slice(c.end,c.end+60)||s,true,false);
+        const ra=findAnneal(upto(winStart),false,true);
+        designs.push({overhang:c.overhang,side:c.side,gap:c.gap,at:[c.start,c.end],score:c.score,
+          enzyme:enz.name,degenerate:deg,members:deg?desDegCount(repl):1,
+          F:pad+tail+c.overhang+fa.seq,
+          R:pad+tail+revcomp(c.overhang)+revcomp(keep)+revcomp(repl)+revcomp(ra.seq),
+          fwdAnneal:fa,revAnneal:ra,
+          product:c.overhang+s.slice(c.end)+s.slice(0,winStart-1)+repl+keep});
+      }
+    }catch(e){/* an overhang whose flank has no annealing region is simply not offered */}
+  }
+  if(!designs.length)throw{msg:'No annealing region could be found beside any candidate overhang. Move the window.'};
+  return {enzyme:enz,designs:designs,degenerate:deg,window:[winStart,winEnd],
+    replaced:s.slice(winStart-1,winEnd),replacement:repl,candidates:cands.length};
+}
+/* ---------- transcriptional units, from C6-Annotator ----------
+   Auto-annotate finds features; this reads them as a circuit. A promoter opens a unit, everything
+   after it joins every unit still open, and a terminator closes them all -- which is how an operon
+   reads, and also why two promoters in a row both drive what follows. A coding sequence inside a
+   unit is transcribed; one outside every unit is not, and which is which is the thing a map alone
+   never tells you. A plasmid has no end, so a unit still open at the last base runs on round the
+   origin to the first terminator rather than simply stopping. */
+/* The features a transcript does not carry: structural DNA. P&A's own type names first, then
+   the GenBank and C6 spellings of the same things, so a plasmid annotated elsewhere and opened
+   here gives the same units rather than listing its origin as something the promoter reads. */
+const TU_DNA=new Set(['promoter','terminator','origin','primer','misc',
+  'rep_origin','primer_bind','misc_feature','operator','enhancer','silencer','insulator','recombination_site']);
+function inferTUs(features,len,circular){
+  const list=(features||[]).filter(f=>f.end>=f.start).slice().sort((a,b)=>a.start-b.start);
+  const tus=[],open=[];
+  list.forEach(f=>{
+    const t=String(f.type||'').toLowerCase();
+    if(t==='promoter')open.push({promoter:f,start:f.end,features:[],terminator:null,end:null});
+    open.forEach(tu=>{if(f.start>=tu.start&&!TU_DNA.has(t))tu.features.push(f)});
+    if(t==='terminator'){open.forEach(tu=>{tu.terminator=f;tu.end=f.start;tus.push(tu)});open.length=0}
+  });
+  if(open.length){
+    const firstTerm=circular?list.find(f=>String(f.type||'').toLowerCase()==='terminator'):null;
+    open.forEach(tu=>{
+      if(firstTerm){tu.terminator=firstTerm;tu.end=firstTerm.start+len;tu.wraps=true;
+        list.forEach(f=>{if(f.start<firstTerm.start&&!TU_DNA.has(String(f.type||'').toLowerCase()))tu.features.push(f)})}
+      else {tu.end=len;tu.unterminated=true}
+      tus.push(tu);
+    });
+  }
+  const coding=f=>['cds','reporter'].includes(String(f.type||'').toLowerCase());
+  const expressed=[];
+  tus.forEach((tu,i)=>tu.features.forEach(f=>{if(coding(f))expressed.push({tu:i+1,name:f.name,feature:f})}));
+  const names=new Set(expressed.map(e=>e.name));
+  const orphan=list.filter(f=>coding(f)&&!names.has(f.name));
+  return {tus:tus,expressed:expressed,orphan:orphan};
+}
+/* ---------- which thermocycler programme ----------
+   C6's rule, which is JCA's: divide the product by a thousand and round up, round that up again to
+   a programme the machine actually carries, and name it with the annealing temperature. Under
+   280 bp it is a Taq reaction instead -- a different recipe, not just a different programme --
+   because at that length the fidelity that would matter over a few kb has very little sequence to
+   be wrong about, and Taq is the more robust reaction. A degenerate oligo anneals at 45 rather than
+   55, so the whole pool anneals and the product represents what went into it. */
+const PCR_SHORT_BP=280,PCR_STEPS=[2,4,6,8],PCR_LONG='PGXL4';
+function pcrProgram(bp,oligos){
+  if(bp==null)return {program:null,chemistry:null,
+    why:'There is no product size, so the extension time cannot be worked out and no programme is named.'};
+  const have=(oligos||[]).filter(Boolean);
+  const known=have.length===(oligos||[]).length&&have.length>0;
+  const degen=have.some(s=>/[NRYKMSWBDHV]/.test(cleanSeq(s)));
+  const anneal=degen?45:55;
+  const why=degen?'At least one of these oligos is degenerate, so anneal at 45 °C rather than the usual 55: at the higher temperature only the best-matching members of the pool would anneal, and the product would be biased toward them.'
+    :!known?'The annealing temperature is assumed to be 55 °C, since not every oligo’s sequence was to hand.':'';
+  if(bp<PCR_SHORT_BP)return {program:String(anneal),chemistry:'Taq',anneal:anneal,
+    why:(why?why+' ':'')+'At '+bp+' bp this is under '+PCR_SHORT_BP+', so it is a Taq reaction rather than PrimeSTAR — a different recipe, not just a different programme.'};
+  const kb=Math.ceil(bp/1000),step=PCR_STEPS.find(s=>kb<=s);
+  if(!step)return {program:PCR_LONG,chemistry:'PrimeSTAR GXL',anneal:anneal,extensionKb:kb,
+    why:(why?why+' ':'')+'At '+bp+' bp this is over 8 kb, so it runs on '+PCR_LONG+', which carries no annealing temperature in its name — set '+anneal+' °C on the machine yourself.'};
+  /* extensionKb is the rounded-up PRODUCT size, which is what C6's rule set reports and not
+     always the programme's own extension: 524 bp rounds to 1 kb and still runs on the 2 kb
+     programme. The panel says "rounds to" for that reason rather than "extension for". */
+  return {program:'PG'+step+'K'+anneal,chemistry:'PrimeSTAR GXL',anneal:anneal,extensionKb:kb,
+    why:(why?why+' ':'')+bp+' bp rounds up to '+kb+' kb, and the machine carries 2, 4, 6 and 8 kb programmes, so the extension is the '+step+' kb one.'};
+}
 </script>
 <script id="app-js">
 /* ---------- light and dark ----------
@@ -3294,6 +3945,15 @@ const EXP_META={pcr:{label:'PCR',sub:'amplify a region',ic:'<svg viewBox="0 0 24
   blast:{label:'BLAST search',sub:'search your sequences',cat:'comp',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>'},
   hmm:{label:'Profile / HMM',sub:'consensus from many',cat:'comp',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18V9M9 18V5M14 18v-7M19 18V8"/></svg>'},
   transform:{label:'Transform',sub:'the end of the pipeline, into cells',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="15" rx="7.5" ry="5.5"/><circle cx="12" cy="15" r="2"/><path d="M12 3v4.5M9.8 5.6L12 3.4l2.2 2.2"/></svg>'},
+  oligo_std:{label:'Standard-assembly oligos',sub:'BioBrick, BglBrick or MoClo',cat:'comp',des:1,ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h18M3 15h18"/><path d="M6 6v3M18 15v3"/><path d="M9 9l2.5 3L9 15"/></svg>'},
+  oligo_join:{label:'Junction oligo',sub:'fuse two sequences by homology',cat:'comp',des:1,ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9h11M11 15h11"/><path d="M2 15h6M16 9h6"/><path d="M11 9v6"/></svg>'},
+  oligo_rbs:{label:'RBS library oligos',sub:'a degenerate leader on a MoClo part',cat:'comp',des:1,ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16h18"/><path d="M8 16a3.5 3 0 0 1 7 0"/><path d="M6 8v2M9.5 6v4M13 8v2M16.5 6.5v3.5"/></svg>'},
+  oligo_synth:{label:'Synthesis oligos',sub:'split a synthon for PCA or LCA',cat:'comp',des:1,ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8h9M13 8h9M2 16h5M9 16h7M18 16h4"/></svg>'},
+  gene_sites:{label:'Silent site removal',sub:'clear sites, keep the protein',cat:'comp',des:1,ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18"/><rect x="8" y="7" width="8" height="10" rx="1.5"/><path d="M10 9.5l4 5M14 9.5l-4 5"/></svg>'},
+  backtrans:{label:'Back-translate',sub:'a peptide into DNA',cat:'comp',des:1,ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h7M4 11h5"/><path d="M20 17h-7M20 13h-5"/><path d="M14 7l3 3-3 3M10 17l-3-3 3-3"/></svg>'},
+  eipcr:{label:'EIPCR mutagenesis',sub:'replace a window of a plasmid',cat:'comp',des:1,ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 4v5M9.5 6.2L12 3.8l2.5 2.4"/><path d="M15.5 12.5l-3.5 3.5-2-2"/></svg>'},
+  mapcheck:{label:'Compare to map',sub:'is this the molecule the map says?',cat:'comp',des:1,ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/><path d="M11 9.5l2 5"/></svg>'},
+  primesite:{label:'Primer sites',sub:'where an oligo binds, and how often',cat:'comp',des:1,ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 14h18"/><path d="M6 10h7l-2-2M15 10h4"/><circle cx="11.5" cy="18" r="2.5"/></svg>'},
   capsule:{label:'Factory',sub:'a workflow packaged as one step',cat:'caps',ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="7" width="19" height="10" rx="5"/><circle cx="8" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>'}};
 const isComp=exp=>EXP_META[exp.exp]&&EXP_META[exp.exp].cat==='comp';
 const isCap=exp=>!!(exp&&exp.exp==='capsule');
@@ -3308,6 +3968,12 @@ const isRev=exp=>!!(exp&&exp.exp&&EXP_META[exp.exp]&&EXP_META[exp.exp].cat==='re
 const DEG_STEPS=['digest','goldengate','ligate','gibson','soe','pca','rev_digest','rev_goldengate'];
 const degApplies=st=>!!st&&DEG_STEPS.includes(st.exp);
 const COMP_TYPES=['autoann','align','blast','hmm'];
+/* The design family. They work something out rather than run a reaction, so they are computations
+   as far as the bench is concerned -- no chaining, no construction file, a result you read -- but
+   they are listed and described apart from the computations, because what they hand back is DNA
+   to order rather than a reading of DNA you have. */
+const DES_TYPES=['oligo_std','oligo_join','oligo_rbs','oligo_synth','gene_sites','backtrans','eipcr','mapcheck','primesite'];
+const isDes=exp=>!!(exp&&exp.exp&&EXP_META[exp.exp]&&EXP_META[exp.exp].des);
 const REV_TYPES=['rev_pcr','rev_digest','rev_gibson','rev_goldengate','rev_soe','rev_pca'];
 // seeded RNG + enzyme blob sprite
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -3458,6 +4124,15 @@ function expTemplate(type){
   if(type==='blast')return [{key:'q',accept:'any',label:'Query strand'}];
   if(type==='autoann')return [{key:'q',accept:'construct',label:'Strand to annotate'}];
   if(type==='hmm')return [{key:'f0',accept:'any',label:'Sequence 1'},{key:'f1',accept:'any',label:'Sequence 2'},{key:'f2',accept:'any',label:'Sequence 3'}];
+  if(type==='oligo_std')return [{key:'q',accept:'any',label:'Part sequence'}];
+  if(type==='oligo_synth')return [{key:'q',accept:'any',label:'Synthon'}];
+  if(type==='gene_sites')return [{key:'q',accept:'any',label:'Coding sequence'}];
+  if(type==='backtrans')return [{key:'q',accept:'any',label:'Coding sequence, if you have one'}];
+  if(type==='oligo_join')return [{key:'a',accept:'any',label:'5\u2032 piece'},{key:'b',accept:'any',label:'3\u2032 piece'}];
+  if(type==='oligo_rbs')return [{key:'orf',accept:'any',label:'Coding sequence'},{key:'utr',accept:'any',label:'Native 5\u2032 UTR'}];
+  if(type==='mapcheck')return [{key:'a',accept:'any',label:'Product'},{key:'b',accept:'any',label:'Recorded map'}];
+  if(type==='primesite')return [{key:'p',accept:'part',label:'Oligo'},{key:'t',accept:'construct',label:'Strand or plasmid'}];
+  if(type==='eipcr')return [{key:'tmpl',accept:'construct',label:'Plasmid'}];
   if(type==='ligate')return [{key:'f0',accept:'construct',label:'Linear fragment 1'},{key:'f1',accept:'construct',label:'Linear fragment 2'}];
   if(type==='digest')return [{key:'sub',accept:'construct',label:'Strand or plasmid'},{key:'e0',accept:'enzyme',label:'Enzyme 1'}];
   if(type==='transform')return [{key:'fin',accept:'construct',label:'Final product'}];
@@ -3514,6 +4189,8 @@ function expReady(exp){
   if(isRev(exp))return !!(exp.slots.find(s=>s.key==='tgt')||{}).fill;
   if(exp.exp==='pcr')return exp.slots.every(s=>s.fill);
   if(exp.exp==='transform')return !!(exp.slots.find(s=>s.key==='fin')||{}).fill;
+  if(exp.exp==='backtrans')return true;     // the peptide may be typed, so there is nothing to fill
+  if(isDes(exp))return exp.slots.every(s=>s.fill);
   if(exp.exp==='blast'||exp.exp==='autoann')return !!exp.slots[0].fill;
   if(exp.exp==='align')return exp.slots.filter(s=>s.fill).length>=2;
   if(exp.exp==='digest'){const sub=exp.slots.find(s=>s.accept==='construct');
@@ -4177,6 +4854,12 @@ async function runExperiment(ref){
       try{await igemLoad()}catch(e){toast((e&&e.message)||'The registry could not be unpacked here.',4000);return}
     }
   }
+  for(const st of chainSteps(card)){
+    if(!desNeedsOpts(st)||!expReady(st))continue;
+    const o=await desOptDialog(st);
+    if(!o)return;
+    st.desOpts=o;
+  }
   runCard(card);
 }
 /* ---------- computations ---------- */
@@ -4388,6 +5071,7 @@ function autoAnnotate(seq,circular,opts){
   return {features:feats,counts,trimmed};
 }
 function runComputation(exp){
+  if(isDes(exp))return runDesign(exp);
   exp.error='';
   try{
     let title,text,summary;
@@ -4406,6 +5090,11 @@ function runComputation(exp){
       const opts=exp.aaOpts;
       if(opts.igem&&!IG)throw{msg:'Open the registry search once first, so the registry is unpacked, then run this again.'};
       const r=autoAnnotate(src.seq,!!src.circular,opts);
+      /* What the features MEAN as a circuit, which is C6's own reading of them: a promoter opens
+         a transcriptional unit, everything downstream joins every unit still open, a terminator
+         closes them all, and a coding sequence outside every unit is one nothing transcribes.
+         That last line is the thing a map alone never tells you. */
+      const tu=inferTUs(r.features,src.seq.length,!!src.circular);
       (exp.products||[]).forEach(pid=>{S.constructs=S.constructs.filter(c=>c.id!==pid)});
       const prod=newConstruct({name:src.name+' annotated',seq:src.seq,circular:!!src.circular,
         features:r.features,ends:src.ends,producedBy:exp.id});
@@ -4421,6 +5110,19 @@ function runComputation(exp){
         +`Kept ${r.features.length} feature${r.features.length===1?'':'s'} after collapsing ranges that several parts share.`
         +(r.trimmed?`\n(Capped at ${AA_CAP}; the strand matched more than that.)`:'')
         +`\n\nThe annotated copy is on the bench as \u201c${prod.name}\u201d.\n\n`
+        +(tu.tus.length||tu.orphan.length?`Transcriptional units\n${'='.repeat(21)}\n`
+          +(tu.tus.length?tu.tus.map((x,i)=>{
+            const inside=x.features.map(f=>f.name+' ('+TYPES[typeOf(f.type)].label.toLowerCase()+')');
+            return `  ${i+1}. ${x.promoter.name} at ${fmt(x.promoter.start+1)}\u2013${fmt(x.promoter.end)}`
+              +(x.terminator?`, closed by ${x.terminator.name} at ${fmt(x.terminator.start+1)}`
+                :x.unterminated?', with no terminator before the end of the strand':'')
+              +(x.wraps?' (running on past the origin, as a plasmid does)':'')
+              +`\n     ${inside.length?'carries '+inside.join(', '):'carries nothing that is transcribed'}`;
+          }).join('\n'):'  None: no promoter was found.')
+          +`\n\n  Transcribed coding sequences: ${tu.expressed.length?tu.expressed.map(e=>e.name+' (unit '+e.tu+')').join(', '):'none'}\n`
+          +(tu.orphan.length?`  Outside every unit: ${tu.orphan.map(f=>f.name).join(', ')} \u2014 no promoter upstream of ${tu.orphan.length===1?'it':'them'} within a unit, so nothing here transcribes ${tu.orphan.length===1?'it':'them'}.\n`
+            :'  Every coding sequence found sits inside a unit.\n')
+          +`  Read from the annotation alone. A promoter this app did not find, or one on the other strand of a feature it did, would change the answer.\n\n`:'')
         +(r.features.length?('Position'.padEnd(18)+'Str  Type'.padEnd(20)+'Name\n'+'-'.repeat(72)+'\n'
           +r.features.map(f=>`${(fmt(f.start+1)+'\u2013'+fmt(f.end)).padEnd(18)}${f.strand<0?' \u2212  ':' +  '}${TYPES[typeOf(f.type)].label.slice(0,18).padEnd(20)}${f.name}`).join('\n')):'Nothing matched.');
     } else if(exp.exp==='blast'){
@@ -4452,6 +5154,380 @@ function runComputation(exp){
     exp.error='';exp.lastResult=res.id;
     return title+' · '+summary;
   }catch(err){exp.error=err&&err.msg?err.msg:'Could not run this computation.';return null}
+}
+/* ---------- which thermocycler programme ----------
+   The one thing a PCR card could never tell you: what to set the machine to. The rule is C6's,
+   and it is arithmetic rather than judgement -- the product's length decides the extension
+   programme and whether it is a Taq reaction at all, and a degenerate oligo decides the annealing
+   temperature. It appears once the step has run, because without a product there is no length and
+   a plausible default that is wrong by 3 kb truncates the product and fails quietly. */
+function pcrPanel(steps){
+  const rows=[];
+  (steps||[]).forEach((st,i)=>{
+    if(st.exp!=='pcr'&&st.exp!=='soe')return;
+    const prod=stepProduct(st);
+    const olig=['fwd','rev'].map(k=>{const s=st.slots.find(x=>x.key===k);
+      return s&&s.fill?((slotData(s.fill)||{}).seq||''):''});
+    rows.push({n:i+1,exp:st.exp,r:pcrProgram(prod?prod.seq.length:null,olig),bp:prod?prod.seq.length:null});
+  });
+  if(!rows.length||rows.every(x=>!x.r.program))return '';
+  const one=rows.length===1;
+  return `<div><div class="eyebrow" style="margin-bottom:6px">Thermocycler</div>`
+    +rows.map(x=>x.r.program?`<dl class="kv">${one?'':`<dt>Step ${x.n}</dt><dd>${esc(EXP_META[x.exp].label)}</dd>`}
+        <dt>Programme</dt><dd>${esc(x.r.program)}</dd>
+        <dt>Polymerase</dt><dd>${esc(x.r.chemistry)}</dd>
+        <dt>Anneal</dt><dd>${x.r.anneal} \u00b0C</dd>
+        <dt>Product</dt><dd>${fmt(x.bp)} bp${x.r.extensionKb?' \u00b7 rounds to '+x.r.extensionKb+' kb':''}</dd></dl>`:'').join('')
+    +`<div class="tips" style="font-size:12px">${rows.filter(x=>x.r.why).map(x=>`<div>${esc(x.r.why)}</div>`).join('')}
+      <div style="margin-top:4px;color:var(--muted)">The programmes are the ones this lab's machine carries: 2, 4, 6 and 8 kb extensions at 45 or 55 \u00b0C, PGXL4 past 8 kb, and the annealing temperature alone for a Taq reaction.</div></div></div>`;
+}
+/* ---------- the buffer panel ----------
+   On an enzyme, and on a Digest card where there may be several of them. A digest is the one step
+   in this app whose success depends on something that is not in the sequence, and the chart is
+   the only place that says so. The cells are shown as the chart prints them, because "100*" and
+   "100" are a different afternoon at the bench. */
+function bufCell(c){
+  const cls=c.star?'c-amber':c.below||c.percent<50?'c-red':c.percent===100?'c-green':'c-amber';
+  const col=c.star?'var(--warn,#c98a00)':(c.below||c.percent<50)?'var(--bad,#c0392b)':c.percent===100?'var(--ok,#2e8b57)':'var(--warn,#c98a00)';
+  return `<span style="color:${col};font-weight:600">${esc(c.raw)}</span>`;
+}
+function bufTable(p){
+  return `<table style="width:100%;border-collapse:collapse;font-size:12px;margin:2px 0 4px">
+    <tr style="color:var(--muted)"><th style="text-align:left;font-weight:500;padding:2px 0">Buffer</th>${NEB_BUF4.map(b=>`<th style="font-weight:500;padding:2px 0">${b}</th>`).join('')}</tr>
+    <tr><td style="padding:2px 0">${esc(p.product)}</td>${NEB_BUF4.map(b=>`<td style="text-align:center;padding:2px 0">${bufCell(p.activity[b])}</td>`).join('')}</tr></table>`;
+}
+function bufPanel(name){
+  const r=buffersFor(name);
+  const head=`<div class="eyebrow" style="margin-bottom:6px">Buffer</div>`;
+  if(!r.products.length)
+    return `<div>${head}<div class="tips" style="font-size:12px">${r.advice.map(a=>`<div>${esc(a)}</div>`).join('')}</div></div>`;
+  const p=r.products[0];
+  return `<div>${head}${bufTable(p)}
+    <dl class="kv"><dt>Ships in</dt><dd>${esc(p.supplied)}${p.suppliedIsStandard?', also labelled '+esc((NEB_BUFFER_LABELS[p.supplied]||[]).slice(0,-1).join(' or ')):''}</dd>
+      <dt>Digest at</dt><dd>${esc(p.incubate)}</dd>
+      <dt>Heat kills it</dt><dd>${p.heatKills?'yes, at '+esc(p.inactivate):'no — purify or add EDTA instead'}</dd></dl>
+    <div class="tips" style="font-size:12px">${r.advice.map(a=>`<div>${esc(a)}</div>`).join('')}
+      <div style="margin-top:4px;color:var(--muted)">NEB’s performance chart, 2023 revision, as C6 transcribed it. A starred number means the buffer may give star activity.</div></div></div>`;
+}
+/* Several enzymes in one tube: the buffer all of them can work in, which is the intersection of
+   what each can do and not the union of what each does best. */
+function bufPanelMany(names){
+  const list=[...new Set((names||[]).filter(Boolean))];
+  if(list.length<2)return list.length?bufPanel(list[0]):'';
+  const r=buffersForAll(list);
+  const rows=r.enzymes.map(e=>{
+    const p=nebProduct(e.answeredWith);
+    return `<tr><td style="padding:2px 0">${esc(e.asked)}${e.isExact?'':' <span style="color:var(--muted)">(as '+esc(e.answeredWith)+')</span>'}</td>${NEB_BUF4.map(b=>`<td style="text-align:center;padding:2px 0">${bufCell(p.activity[b])}</td>`).join('')}</tr>`;
+  }).join('');
+  const verdict=r.sharedClean.length?r.sharedClean[0]+' serves all of them at 100%'
+    :r.shared.length?r.shared[0]+' serves all of them, though not all at 100%'
+    :'no single buffer serves all of them';
+  return `<div><div class="eyebrow" style="margin-bottom:6px">Buffer for this digest</div>
+    <div style="font-size:12.5px;margin-bottom:4px"><b>${esc(verdict)}</b></div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px;margin:2px 0 4px">
+      <tr style="color:var(--muted)"><th style="text-align:left;font-weight:500;padding:2px 0">Enzyme</th>${NEB_BUF4.map(b=>`<th style="font-weight:500;padding:2px 0">${b}</th>`).join('')}</tr>${rows}</table>
+    <div class="tips" style="font-size:12px">${r.advice.map(a=>`<div>${esc(a)}</div>`).join('')}</div></div>`;
+}
+// The enzyme names a step is about to cut with, in the order its slots hold them.
+function stepEnzNames(st){
+  if(!st)return [];
+  return st.slots.filter(s=>s.accept==='enzyme'&&s.fill)
+    .map(s=>(slotData(s.fill)||{}).enzyme||s.fill.name).filter(Boolean);
+}
+/* ---------- the design cards ----------
+   Nine cards that work something out rather than run a reaction, so they sit where the
+   computations sit: no chaining, a result you read, and whatever DNA they design placed on the
+   bench beside the card as ordinary oligos and strands, ready to drop into the next experiment.
+   The arithmetic behind all nine is C6's, up in the engine; what is here is the card. */
+const DES_OPT=['oligo_std','oligo_synth','gene_sites','backtrans','eipcr'];
+const desNeedsOpts=st=>DES_OPT.includes(st&&st.exp);
+const DES_FIX_ENZ=['BsaI','BsmBI','Esp3I','BbsI','SapI','AarI','BglII','EcoRI','BamHI','XbaI','SpeI','PstI','XhoI','HindIII','NotI','NcoI','NdeI'];
+function desClear(exp){
+  (exp.products||[]).forEach(pid=>{S.constructs=S.constructs.filter(c=>c.id!==pid)});
+  (exp.oligos||[]).forEach(pid=>{S.benchParts=S.benchParts.filter(p=>p.id!==pid)});
+  exp.products=[];exp.oligos=[];
+}
+function desOligo(exp,card,name,seq,bio,k){
+  const p=newBenchPart({name:name,type:'primer',seq:cleanSeq(seq),bio:bio||''},
+    {x:(card?card.x:40)+300,y:(card?card.y:40)+(k||0)*66});
+  (exp.oligos=exp.oligos||[]).push(p.id);
+  return p;
+}
+function desStrand(exp,card,name,seq,circular,features){
+  const c=newConstruct({name:name,seq:cleanSeq(seq),circular:!!circular,features:features||[],
+    producedBy:exp.id,at:{x:(card?card.x:40)+300,y:(card?card.y:40)-170}});
+  (exp.products=exp.products||[]).push(c.id);
+  S.lastCid=c.id;
+  return c;
+}
+const desIn=(exp,key)=>{const s=exp.slots.find(x=>x.key===key);return s&&s.fill?slotObjInput(s.fill):null};
+const desPad=(s,n)=>String(s).length>=n?String(s):String(s)+' '.repeat(n-String(s).length);
+function desWrap(seq,at){const w=at||60,out=[];for(let i=0;i<seq.length;i+=w)out.push('    '+seq.slice(i,i+w));return out.join('\n')}
+function desLine(label,seq){
+  const s=String(seq),u=cleanSeq(s);
+  return `  ${desPad(label,24)}${desPad(s.length+' nt',9)}Tm ${Math.round(tm(u))} °C · GC ${(dsGC(u)*100).toFixed(0)}%\n${desWrap(s)}\n`;
+}
+/* The options each card needs before it can run, asked once on Run, in the same place the
+   auto-annotate checklist is asked. Kept on the card, so a saved card remembers them. */
+async function desOptDialog(st){
+  const o=st.desOpts||{};
+  if(st.exp==='oligo_std'){
+    const r=await dialog({title:'Which assembly standard?',
+      html:`<div class="tips" style="font-size:12.5px"><div>Each standard puts its own fixed ends on the part. The annealing half of each oligo is chosen by score — a G or C at either end, 50–65% GC, all four bases present, no run of more than three — which is C6's own rule, so these are the oligos C6 designs.</div></div>
+        <label class="opt"><input type="radio" name="std" value="biobrick"${(o.std||'biobrick')==='biobrick'?' checked':''}><span><b>BioBrick RFC[10]</b><small>EcoRI–NotI–XbaI prefix, SpeI–NotI–PstI suffix. The iGEM standard.</small></span></label>
+        <label class="opt"><input type="radio" name="std" value="bglbrick"${o.std==='bglbrick'?' checked':''}><span><b>BglBrick</b><small>BglII at the 5′ end and BamHI at the 3′, leaving a GS scar in frame.</small></span></label>
+        <label class="opt"><input type="radio" name="std" value="moclo"${o.std==='moclo'?' checked':''}><span><b>MoClo</b><small>Inward-facing BsaI sites and the four-base fusion site its part type is given.</small></span></label>
+        <label class="opt" style="padding:7px 10px"><input type="checkbox" name="cds"${o.cds!==false?' checked':''}><span><b>This part is a coding sequence</b><small>BioBrick only: a CDS takes the prefix ending TCTAG so the ATG follows straight on, and anything else takes the extra Ag that keeps the scar in frame.</small></span></label>
+        <label class="lab"><span>MoClo part type</span><select class="fld" name="pt">${MOCLO_PART.map(p=>`<option value="${p[0]}"${(o.pt||'C')===p[0]?' selected':''}>${p[0]} — ${esc(p[1])}</option>`).join('')}</select></label>`,
+      actions:[{label:'Cancel',value:null},{label:'Design',value:'ok',primary:true}]});
+    if(r.action!=='ok')return null;
+    return {std:r.form.std||'biobrick',cds:!!r.form.cds,pt:r.form.pt||'C'};
+  }
+  if(st.exp==='oligo_synth'){
+    const r=await dialog({title:'How is the synthon assembled?',
+      html:`<div class="tips" style="font-size:12.5px"><div>Both split one sequence into oligos you can order. They differ in what puts them back together.</div></div>
+        <label class="opt"><input type="radio" name="m" value="pca"${(o.m||'pca')==='pca'?' checked':''}><span><b>Polymerase cycling assembly</b><small>Oligos alternate strands and overlap at a scored annealing region; polymerase fills the gaps. Fewer oligos, and the overlaps are chosen rather than cut to length.</small></span></label>
+        <label class="opt"><input type="radio" name="m" value="lca"${o.m==='lca'?' checked':''}><span><b>Ligase chain assembly</b><small>Oligos tile both strands end to end and ligase seals the nicks. Twice as many oligos, no polymerase, no gaps to fill.</small></span></label>`,
+      actions:[{label:'Cancel',value:null},{label:'Split it',value:'ok',primary:true}]});
+    if(r.action!=='ok')return null;
+    return {m:r.form.m||'pca'};
+  }
+  if(st.exp==='gene_sites'){
+    const on=o.enz||['BsaI','BsmBI'];
+    const r=await dialog({title:'Which sites should go?',
+      html:`<div class="tips" style="font-size:12.5px"><div>Every substitution is synonymous, so the protein is untouched and only the DNA changes. Both strands of each site are cleared, since an enzyme does not care which way round it reads.</div></div>
+        <div class="eyebrow" style="margin:4px 0 -2px">Enzymes</div>
+        ${DES_FIX_ENZ.filter(n=>ENZYMES[n]).map(n=>`<label class="opt" style="padding:6px 10px"><input type="checkbox" name="e_${n}"${on.includes(n)?' checked':''}><span><b>${n}</b><small>${ENZYMES[n].rec}</small></span></label>`).join('')}`,
+      actions:[{label:'Cancel',value:null},{label:'Clear them',value:'ok',primary:true}]});
+    if(r.action!=='ok')return null;
+    return {enz:DES_FIX_ENZ.filter(n=>r.form['e_'+n])};
+  }
+  if(st.exp==='backtrans'){
+    const have=desIn(st,'q');
+    const r=await dialog({title:'What should it back-translate?',
+      html:`<div class="tips" style="font-size:12.5px"><div>One fixed codon per amino acid, the most-used one, so the same peptide always gives the same DNA. That is a reproducible starting point and not an expression construct: follow it with <b>Silent site removal</b> and then look at the codon variety yourself.</div></div>
+        <label class="opt"><input type="radio" name="src" value="slot"${(o.src||(have?'slot':'typed'))==='slot'?' checked':''}${have?'':' disabled'}><span><b>The protein of the sequence in the slot</b><small>${have?esc(have.name)+' is translated first, then written back as DNA':'Nothing in the slot yet'}</small></span></label>
+        <label class="opt"><input type="radio" name="src" value="typed"${(o.src||(have?'slot':'typed'))==='typed'?' checked':''}><span><b>A peptide I type</b><small>Single letters, and * for a stop</small></span></label>
+        <label class="lab"><span>Peptide</span><textarea class="fld" name="pep" rows="3" placeholder="MKVLINGFGRIGR*">${esc(o.pep||'')}</textarea></label>`,
+      actions:[{label:'Cancel',value:null},{label:'Back-translate',value:'ok',primary:true}]});
+    if(r.action!=='ok')return null;
+    return {src:r.form.src||'typed',pep:r.form.pep||''};
+  }
+  if(st.exp==='eipcr'){
+    const t=desIn(st,'tmpl');
+    const L=t?t.seq.length:0;
+    const r=await dialog({title:'What is being replaced?',
+      html:`<div class="tips" style="font-size:12.5px"><div>Inverse PCR right round the plasmid, with a Type IIS tail on each primer so the product closes back on itself through one four-base overhang. Whatever you put in replaces the window. Fixed bases make one clone; IUPAC codes make a library, and the overhang is then kept a base or more clear of the window so it does not bias which members ligate.</div></div>
+        ${t?`<div class="tips" style="font-size:12px"><div><b>${esc(t.name)}</b> · ${fmt(L)} bp · ${t.circular?'circular':'<b>linear — EIPCR needs a plasmid</b>'}</div></div>`:''}
+        <label class="lab"><span>First base replaced</span><input class="fld" name="a" type="number" min="1" max="${L||1}" value="${o.a||1}"></label>
+        <label class="lab"><span>Last base replaced</span><input class="fld" name="b" type="number" min="1" max="${L||1}" value="${o.b||Math.min(L,3)}"></label>
+        <label class="lab"><span>What goes in its place</span><input class="fld" name="r" value="${esc(o.r||'')}" placeholder="NNN for a codon library, or the bases you want"></label>
+        <label class="lab"><span>Enzyme</span><select class="fld" name="e"><option value="">Pick the first one absent from the plasmid</option>${EIPCR_LADDER.filter(n=>ENZYMES[n]&&ENZ_OV(ENZYMES[n])===4).map(n=>`<option value="${n}"${o.e===n?' selected':''}>${n} (${ENZYMES[n].rec})</option>`).join('')}</select></label>`,
+      actions:[{label:'Cancel',value:null},{label:'Design',value:'ok',primary:true}]});
+    if(r.action!=='ok')return null;
+    return {a:+r.form.a||1,b:+r.form.b||1,r:r.form.r||'',e:r.form.e||''};
+  }
+  return {};
+}
+/* Every design card's run. The shape follows runComputation exactly -- a title, a one-line
+   summary and the text of the result -- because a design is something you read before you order
+   it, and the card keeps the last one. */
+function runDesign(exp){
+  exp.error='';
+  const card=expCardOf(exp.id);
+  try{
+    const o=exp.desOpts||{};
+    if(desNeedsOpts(exp)&&!exp.desOpts)throw{msg:'Press Run again and say what to design.'};
+    let title,summary,text;
+    desClear(exp);
+    if(exp.exp==='oligo_std'){
+      const q=desIn(exp,'q');if(!q||!q.seq)throw{msg:'The sequence was removed. Drop it in again.'};
+      const d=o.std==='bglbrick'?desBglBrick(q.seq):o.std==='moclo'?desMoClo(q.seq,o.pt):desBioBrick(q.seq,o.cds!==false);
+      desOligo(exp,card,q.name+' F',d.F,'Forward oligo, '+d.standard,0);
+      desOligo(exp,card,q.name+' R',d.R,'Reverse oligo, '+d.standard,1);
+      desStrand(exp,card,q.name+' synthon',d.S,false,[]);
+      summary=d.standard;
+      title=d.standard+' oligos for '+q.name;
+      text=`${d.standard}\n${q.name} · ${fmt(q.seq.length)} bp\n\nThe part is given ${d.ends}.\n\n`
+        +`Two oligos to order\n${'='.repeat(19)}\n`
+        +desLine('Forward',d.F)+desLine('Reverse',d.R)
+        +`\nLower case is a base that anneals to nothing: it is carried for the enzyme's sake, which is C6's own way of writing a tail.\n`
+        +`\nOr have it synthesised whole\n${'='.repeat(27)}\n`
+        +desLine('Synthon',d.S)+desLine('Linear gBlock',d.G)
+        +`\nThe two oligos and the synthon are on the bench beside the card. Drop the oligos into a PCR card with the template, or the synthon straight into a Golden Gate.`;
+    } else if(exp.exp==='oligo_join'){
+      const a=desIn(exp,'a'),b=desIn(exp,'b');
+      if(!a||!b)throw{msg:'A sequence was removed. Drop it in again.'};
+      const d=desGeneJoin(a.seq,b.seq);
+      desOligo(exp,card,a.name+'–'+b.name+' junction F',d.F,'Junction oligo, forward',0);
+      desOligo(exp,card,a.name+'–'+b.name+' junction R',d.R,'Junction oligo, reverse',1);
+      summary=d.F.length+'-mer junction';
+      title='Junction oligo: '+a.name+' to '+b.name;
+      text=`The oligo that fuses two sequences by homology\n`
+        +`${a.name} (${fmt(a.seq.length)} bp) → ${b.name} (${fmt(b.seq.length)} bp)\n\n`
+        +`${d.note}. Half of it anneals to the end of the first piece and half to the start of the second, which is the overlap SOEing, Gibson and yeast recombination all join on.\n\n`
+        +desLine('Forward',d.F)+desLine('Reverse',d.R)
+        +`\nUpstream half   ${d.up.seq}  (Tm ${Math.round(d.up.tm)} °C, score ${d.up.score.toFixed(2)})\n`
+        +`Downstream half ${d.down.seq}  (Tm ${Math.round(d.down.tm)} °C, score ${d.down.score.toFixed(2)})\n`
+        +`\nOrder whichever strand matches the fragment you amplify with it. Both are on the bench.`;
+    } else if(exp.exp==='oligo_rbs'){
+      const orf=desIn(exp,'orf'),utr=desIn(exp,'utr');
+      if(!orf||!utr)throw{msg:'A sequence was removed. Drop it in again.'};
+      const d=desRbsLib(orf.seq,utr.seq);
+      desOligo(exp,card,orf.name+' RBS library F',d.F,'RBS library oligo, forward',0);
+      desOligo(exp,card,orf.name+' RBS library R',d.R,'RBS library oligo, reverse',1);
+      desStrand(exp,card,orf.name+' RBS library synthon',d.S,false,[]);
+      summary=fmt(d.members)+' members';
+      title='RBS library for '+orf.name;
+      text=`A ribosome binding site library, as a MoClo UC part\n`
+        +`${orf.name} · ${fmt(orf.seq.length)} bp · leader read from ${utr.name}\n\n`
+        +`Degenerate leader   ${d.rbs}\n`
+        +`                    three bases of the native leader, NVWGGRD across the Shine–Dalgarno, then its last seven bases as they were\n`
+        +`Members             ${fmt(d.members)} sequences\n\n`
+        +desLine('Forward',d.F)+desLine('Reverse',d.R)+desLine('Synthon',d.S)+desLine('Linear gBlock',d.G)
+        +`\nThe forward oligo carries the whole library, so one synthesis gives the whole set. Every ambiguous position in it is a real mixture in the tube — run the step with the degenerate switch off, which is how the library is meant to behave.`;
+    } else if(exp.exp==='oligo_synth'){
+      const q=desIn(exp,'q');if(!q||!q.seq)throw{msg:'The synthon was removed. Drop it in again.'};
+      const d=o.m==='lca'?desLca(q.seq):desPca(q.seq);
+      d.oligos.forEach((x,i)=>desOligo(exp,card,q.name+' '+d.method+' '+(i+1),x.seq,
+        (x.strand>0?'Top':'Bottom')+'-strand oligo '+(i+1)+' of '+d.oligos.length,i));
+      summary=d.oligos.length+' oligos';
+      title=d.method+' oligos for '+q.name;
+      text=`${d.method==='PCA'?'Polymerase cycling assembly':'Ligase chain assembly'}\n`
+        +`${q.name} · ${fmt(q.seq.length)} bp\n\n${d.note}.\n`
+        +(d.overlaps.length?`Overlaps: ${d.overlaps.join(', ')} nt.\n`:'')
+        +`\n${desPad('#',4)}${desPad('Strand',8)}${desPad('nt',5)}Sequence\n${'-'.repeat(72)}\n`
+        +d.oligos.map((x,i)=>`${desPad(i+1,4)}${desPad(x.strand>0?'top':'bottom',8)}${desPad(x.seq.length,5)}${x.seq}`).join('\n')
+        +`\n\nEvery oligo is on the bench. Drop them into a ${d.method==='PCA'?'PCA':'Ligation'} card to see the strand they build, which is the check worth doing before ordering any of them.`;
+    } else if(exp.exp==='gene_sites'){
+      const q=desIn(exp,'q');if(!q||!q.seq)throw{msg:'The coding sequence was removed. Drop it in again.'};
+      const d=desRemoveSites(q.seq,o.enz);
+      if(!d.checked)throw{msg:'The swap changed the protein, which is a fault in this app rather than in your sequence. Nothing was placed on the bench.'};
+      desStrand(exp,card,q.name+' recoded',d.seq,false,[]);
+      summary=d.changed.length?d.changed.length+' codons changed':'no sites to clear';
+      title='Silent site removal: '+q.name;
+      const names=(o.enz&&o.enz.length?o.enz:['BsaI','BsmBI']).join(', ');
+      text=`Silent removal of restriction sites\n${q.name} · ${fmt(q.seq.length)} bp · ${d.protein.length} residues\n\n`
+        +`Looked for ${names}, on both strands.\nSites before ${d.before} · sites after ${d.left} · codons changed ${d.changed.length}\n`
+        +`The protein was translated again afterwards and is the one it started with.\n\n`
+        +(d.changed.length?`Codon  AA  From  To    Cleared\n${'-'.repeat(44)}\n`
+          +d.changed.map(c=>`${desPad(c.codon,7)}${desPad(c.aa,4)}${desPad(c.from,6)}${desPad(c.to,6)}${c.enzyme} (${c.site})`).join('\n')+'\n'
+          :'Nothing had to change: none of those enzymes has a site in this sequence.\n')
+        +(d.stuck.length?`\nOne site could not go: ${d.stuck.map(s=>s.enzyme+' at base '+s.at).join(', ')}. Every codon it covers has one codon only — a methionine or a tryptophan — so there is no synonymous way out of it. Move the site by changing a neighbouring residue, or use a different enzyme.\n`:'')
+        +`\nThe recoded sequence is on the bench as “${q.name} recoded”.`;
+    } else if(exp.exp==='backtrans'){
+      const q=desIn(exp,'q');
+      let pep=o.src==='slot'?null:(o.pep||'');
+      let from='';
+      if(o.src==='slot'){
+        if(!q||!q.seq)throw{msg:'There is nothing in the slot to translate. Drop a coding sequence in, or type a peptide.'};
+        if(q.seq.length%3)throw{msg:'That sequence is '+q.seq.length+' bases, which is not a whole number of codons, so it has no one reading frame.'};
+        pep=translate(q.seq);from=q.name;
+      }
+      const dna=desBackTranslate(pep);
+      const nm=(from||'peptide')+' back-translated';
+      desStrand(exp,card,nm,dna,false,[]);
+      summary=dna.length+' bp';
+      title='Back-translation of '+(from||'a typed peptide');
+      text=`Back-translation, one fixed codon per amino acid\n`
+        +(from?`${from} · translated first, then written back as DNA\n`:'A typed peptide\n')
+        +`\nProtein  ${pep.replace(/\*/g,'*')}\n         ${pep.length} residues\nDNA      ${dna.length} bases\n\n`
+        +desWrap(dna)+'\n'
+        +`\nThe most-used codon for each residue and TAA for a stop, so the same peptide always gives the same DNA. That makes it reproducible and makes it a poor expression construct: there is no codon variety in it at all. Put it through <b>Silent site removal</b> next to clear the sites your assembly needs clear.`.replace(/<\/?b>/g,'');
+    } else if(exp.exp==='eipcr'){
+      const t=desIn(exp,'tmpl');if(!t||!t.seq)throw{msg:'The plasmid was removed. Drop it in again.'};
+      const d=eipcrDesign(t,o.a,o.b,o.r,{enzyme:o.e||null});
+      const best=d.designs[0];
+      /* The design is run forwards before it is shown, which is what every reverse-engineering
+         card in this app does: PCR with the two oligos it wrote, cut the product with the enzyme
+         it chose, let the one fragment close on itself, and compare what comes out with what the
+         design says should. A design that does not come back is not offered. The check runs under
+         the literal reading of a degenerate base, because a library's run of N would otherwise be
+         read as a recognition site for whatever enzyme it happens to spell, and the design would
+         be refused for a cut that mostly would not happen. */
+      const verify=dz=>withDeg(true,()=>{
+        try{
+          const amp=pcr({name:'F',seq:cleanSeq(dz.F)},{name:'R',seq:cleanSeq(dz.R)},t);
+          const frags=digest({name:'amplicon',seq:amp.seq,circular:false,features:[],p5:false,p3:false},[dz.enzyme]);
+          const big=frags.slice().sort((x,y)=>y.seq.length-x.seq.length)[0];
+          const closed=ligate([big]);
+          if(!closed.circular)return {ok:false,why:'the cut fragment did not close into a circle'};
+          const cmp=compareToMap(closed.seq,dz.product,true);
+          return cmp.status==='match'?{ok:true,bp:closed.seq.length,seq:closed.seq}
+            :{ok:false,why:'the plasmid it builds differs from the one designed at base '+cmp.at+' ('+cmp.simulated+' against '+cmp.map+')',bp:closed.seq.length};
+        }catch(e){return {ok:false,why:(e&&(e.msg||e.message))||'it could not be run forwards'}}
+      });
+      const tried=d.designs.map(dz=>({d:dz,v:verify(dz)}));
+      const good=tried.find(x=>x.v.ok);
+      if(!good)throw{msg:'None of the '+tried.length+' overhangs round that window gives a design that runs forwards. The nearest failure: '+(tried[0]&&tried[0].v.why||'unknown')+'.'};
+      const dz=good.d,v=good.v;
+      desOligo(exp,card,t.name+' EIPCR F',dz.F,'EIPCR forward oligo, '+dz.enzyme+' tail',0);
+      desOligo(exp,card,t.name+' EIPCR R',dz.R,'EIPCR reverse oligo, '+dz.enzyme+' tail',1);
+      desStrand(exp,card,t.name+(d.degenerate?' library':' mutant'),v.seq,true,[]);
+      summary=dz.enzyme+' · '+(d.degenerate?fmt(dz.members)+' members':'one clone');
+      title='EIPCR on '+t.name+', bases '+o.a+'–'+o.b;
+      text=`EIPCR site-directed ${d.degenerate?'library':'mutagenesis'}\n`
+        +`${t.name} · ${fmt(t.seq.length)} bp circular\n\n`
+        +`Replacing   bases ${d.window[0]}–${d.window[1]}, ${d.replaced} (${d.replaced.length} nt)\n`
+        +`With        ${d.replacement||'nothing — a deletion'} (${d.replacement.length} nt)\n`
+        +`Product     ${fmt(v.bp)} bp${d.degenerate?', a library of '+fmt(dz.members)+' members':''}\n`
+        +`Enzyme      ${dz.enzyme} (${ENZYMES[dz.enzyme].rec})${o.e?', as you chose':', the first in the ladder with no site in this plasmid'}\n`
+        +`Overhang    ${dz.overhang}, ${dz.gap} ${dz.gap===1?'base':'bases'} ${dz.side} of the window, at ${dz.at[0]}–${dz.at[1]}\n`
+        +(d.degenerate?`            held clear of the window on purpose: a sticky end right beside an ambiguous base biases which members ligate, and nothing downstream could separate that from biology\n`:'')
+        +`Candidates  ${d.candidates} overhangs fitted the rule; ${tried.length} were designed and run forwards\n`
+        +`\n${desLine('Forward oligo',dz.F)}${desLine('Reverse oligo',dz.R)}`
+        +`\nForward anneals over ${dz.fwdAnneal.seq.length} nt (Tm ${Math.round(dz.fwdAnneal.tm)} °C), reverse over ${dz.revAnneal.seq.length} nt (Tm ${Math.round(dz.revAnneal.tm)} °C).\n`
+        +`\nChecked by running it forwards\n${'='.repeat(30)}\n`
+        +`  PCR with those two oligos off ${t.name}, ${dz.enzyme} on the product, and the fragment closed on itself.\n`
+        +`  The plasmid that comes out is ${fmt(v.bp)} bp and is the same molecule as the design, rotation and strand allowed for.\n`
+        +`\nThe two oligos are on the bench, and so is the plasmid they build. ${d.degenerate?'What is drawn is one member of the library — the ambiguous bases are written as the codes, not guessed into one of their bases.':''}`;
+    } else if(exp.exp==='mapcheck'){
+      const a=desIn(exp,'a'),b=desIn(exp,'b');
+      if(!a||!b)throw{msg:'A sequence was removed. Drop it in again.'};
+      const circ=!!(a.circular||b.circular);
+      const r=compareToMap(a.seq,b.seq,circ);
+      summary=r.status==='match'?'the same molecule':'differ'+(r.delta?' by '+Math.abs(r.delta)+' bp':' at base '+r.at);
+      title='Compare '+a.name+' with '+b.name;
+      text=`Is this the molecule the map says it is?\n`
+        +`Product  ${a.name} · ${fmt(a.seq.length)} bp · ${a.circular?'circular':'linear'}\n`
+        +`Map      ${b.name} · ${fmt(b.seq.length)} bp · ${b.circular?'circular':'linear'}\n`
+        +`Read as  ${circ?'circular, so a rotation of the same DNA is the same DNA':'linear, so the two are compared end to end'}\n\n`
+        +(r.status==='match'
+          ? `THE SAME MOLECULE.\n\nThey are identical${r.orientation==='reverse complement'?', once one of them is read off the other strand':''}${circ?', allowing for where each was written from':''}. A plasmid has no first base and no favoured strand, so this is as strong as a comparison of two sequences gets.\n`
+          : `THEY DIFFER.\n\n`
+            +(r.delta?`Lengths differ by ${Math.abs(r.delta)} bp — the product is ${r.delta>0?'longer':'shorter'} than the map.\n`:`Same length.\n`)
+            +(r.at?`First difference at base ${fmt(r.at)} of the map: the product has ${r.simulated} where the map has ${r.map}.\n`
+                  +`Read ${r.orientation==='reverse complement'?'off the other strand':'on the same strand'}${circ?', aligned on a 24 bp anchor':''}.\n`:'')
+            +(r.note?`\n${r.note}\n`:''))
+        +`\nThis says whether two sequences are the same DNA. It does not say which of them is right: a sequenced map that differs from a simulated product is often the record worth keeping, because it is what the lab actually isolated.`;
+    } else {
+      const p=desIn(exp,'p'),t=desIn(exp,'t');
+      if(!p||!t)throw{msg:'An input was removed. Drop it in again.'};
+      const r=primerSites(p.seq,t);
+      summary=r.sites.length===0?'no site':r.sites.length===1?'one site':r.sites.length+' sites';
+      title='Where '+p.name+' binds '+t.name;
+      text=`Where an oligo binds, and how often\n`
+        +`Oligo     ${p.name} · ${r.len} nt · Tm ${Math.round(r.tm)} °C · GC ${(r.gc*100).toFixed(0)}%\n`
+        +`Molecule  ${t.name} · ${fmt(r.length)} bp · ${r.circular?'circular':'linear'}\n\n`
+        +(!r.sites.length
+          ? `NO SITE.\n\nIts last ${PRIME_MIN} bases do not match this molecule on either strand, so it would not prime here and a sequencing read from it would be noise.\n`
+          : r.sites.length===1
+          ? `ONE SITE, which is what you want.\n\n`
+          : `${r.sites.length} SITES.\n\nAn oligo that binds in more than one place gives more than one product in a PCR and an unreadable trace in a sequencing read. Lengthen it, or move it.\n\n`)
+        +(r.sites.length?`Base      Strand   Matches  Tail   Reads\n${'-'.repeat(72)}\n`
+          +r.sites.map(s=>`${desPad(fmt(s.at+1),10)}${desPad(s.dir>0?'top':'bottom',9)}${desPad(s.k+' nt',9)}${desPad(s.tail?s.tail+' nt':'—',7)}${s.reads}`).join('\n')+'\n':'')
+        +(r.sites.length===1&&r.sites[0].tail?`\nIts first ${r.sites[0].tail} bases match nothing here. On a sequencing primer that is a fault; on a PCR primer it is the tail you meant to add, and it ends up on the product.\n`:'')
+        +`\nMatching is the same rule the PCR step uses: the longest 3′ stretch of the oligo that is found on the molecule, at least ${PRIME_MIN} bases, with a degenerate code standing for every base it could be.`;
+    }
+    const res={id:uid(),type:exp.exp,title:title,summary:summary,text:text,when:Date.now()};
+    saveResult(res);showResult(res);
+    exp.error='';exp.lastResult=res.id;
+    return title+' · '+summary;
+  }catch(err){
+    desClear(exp);
+    exp.error=err&&err.msg?err.msg:'Could not run this design.';
+    return null;
+  }
 }
 // Results live for the session; what the user keeps is the computation card, saved on purpose.
 function saveResult(res){S.results=[{id:res.id,type:res.type,title:res.title,summary:res.summary,text:res.text,when:res.when},...(S.results||[])]}
@@ -5758,6 +6834,80 @@ function cfStepShape(rec){
 const cfRefs=r=>r.op==='pcr'?[r.fwd,r.rev,r.tmpl]:r.op==='digest'?[r.sub]:r.op==='transform'?[r.fin]
   :r.op==='goldengate'?[r.enz].concat(r.frags):r.op==='soe'?[r.fwd,r.rev].concat(r.frags)
   :r.op==='capsule'?r.args:(r.frags||[]);
+/* ---------- what is wrong with a construction file, beyond whether it reads ----------
+   The importer refuses a file it cannot read, and says which line and why. That is not the same
+   question as whether the file describes an experiment worth running, and C6 carries a separate
+   set of checks for the second one: a product nothing ever uses, a fragment consumed twice where
+   its sibling is consumed never, a step that runs before the thing it needs exists, two steps
+   claiming the same name, and a final product whose name nobody will write on a cap. None of them
+   need a single base of sequence, so all of them run on any file.
+   Nothing is corrected. A construction file is somebody's record of an experiment, and a plausible
+   repair applied automatically is how a wrong number becomes a permanent one. */
+const CF_NAME_AIM=6,CF_NAME_LIMIT=8;
+/* The published format against the older style. These are not two dialects -- one is simply
+   older than the standard -- and recognising a legacy file is not the same as reading one.
+   Saying so once is true and useful; guessing at its structure is neither. */
+function cfDialect(text){
+  const lines=String(text||'').replace(/\r\n?/g,'\n').split('\n').map(l=>l.trim())
+    .filter(l=>l&&l[0]!=='#'&&l.slice(0,2)!=='//');
+  if(!lines.length)return 'unknown';
+  const ops=lines.filter(l=>!/^(oligo|plasmid|dsdna)\b/i.test(l));
+  if(!ops.length)return 'unknown';
+  if(ops.some(l=>/\([^)]*,[^)]*\)\s*$/.test(l)||/\bon\b/i.test(l)))return 'legacy';
+  return ops.some(l=>/\t/.test(l)||/\s{2,}/.test(l))?'current':'unknown';
+}
+function cfFindings(text,parsed){
+  const out=[];
+  if(cfDialect(text)==='legacy')return [{level:'warn',code:'legacy',step:null,
+    msg:'This is written in the older construction-file style — "pcr PAB2F, PAB2R on pAPAP3   (10045 bp, back_C)" — which predates the published format. No structural checks were run on it. That is not a fault in the file: the file is simply older than the standard. One thing the older style carries and the current one does not is the expected product size, written inline, which is worth keeping where you have it.'}];
+  const recs=(parsed&&parsed.chain)||[];
+  if(!recs.length)return out;
+  const prodOf=r=>(r.products&&r.products.length?r.products:(r.product?[r.product]:[])).filter(Boolean);
+  const madeAnywhere=new Map();
+  recs.forEach((r,i)=>prodOf(r).forEach(p=>{if(!madeAnywhere.has(p))madeAnywhere.set(p,i+1)}));
+  const usedAt=new Map(),madeAt=new Map();
+  recs.forEach((r,i)=>{
+    const n=i+1,seen=new Set();
+    cfRefs(r).filter(Boolean).forEach(x=>{
+      if(seen.has(x))out.push({level:'error',code:'dupinput',step:n,
+        msg:`Step ${n}, the ${r.op}, uses “${x}” more than once. An assembly that joins a fragment to itself is almost always a mistyped neighbour — check whether a sibling product was meant.`});
+      seen.add(x);
+      if(!usedAt.has(x))usedAt.set(x,[]);
+      usedAt.get(x).push(n);
+      const m=madeAnywhere.get(x);
+      if(m!=null&&m>n)out.push({level:'error',code:'order',step:n,
+        msg:`Step ${n} uses “${x}”, which step ${m} produces. Steps run in the order they are written.`});
+    });
+    prodOf(r).forEach(p=>{
+      if(madeAt.has(p))out.push({level:'error',code:'dupproduct',step:n,
+        msg:`“${p}” is produced twice, at step ${madeAt.get(p)} and step ${n}, so any later mention of it is ambiguous.`});
+      else madeAt.set(p,n);
+    });
+  });
+  const finals=prodOf(recs[recs.length-1]||{});
+  madeAt.forEach((n,p)=>{
+    if(finals.indexOf(p)>=0)return;
+    if(!usedAt.has(p))out.push({level:'error',code:'dangling',step:n,
+      msg:`Step ${n} produces “${p}” and nothing uses it. Either a later step should take it, or the step is doing work this plan does not need.`});
+  });
+  /* The last product only, and that is the point: an intermediate never wears its own name on a
+     tube, and warning about every one of them would be noise over the one case that matters. */
+  const last=String(finals[finals.length-1]||'');
+  if(last.length>CF_NAME_LIMIT)out.push({level:'warn',code:'longname',step:recs.length,
+    msg:`The file's product is “${last}”, ${last.length} characters. That name goes on a 1.5 ml cap with a clone letter after it — “${last}-A” — and on the sequencing tube after that. ${CF_NAME_AIM} characters or fewer is the aim and ${CF_NAME_LIMIT} is about the limit of what anyone writes by hand. This is the moment to think about it: once the file is written, the name is the key every later step resolves through.`});
+  return out;
+}
+function cfFindingsDialog(findings,built){
+  const errs=findings.filter(f=>f.level==='error'),warns=findings.filter(f=>f.level!=='error');
+  const row=f=>`<div style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--line)">
+    <span style="color:${f.level==='error'?'var(--bad,#c0392b)':'var(--warn,#c98a00)'};font-weight:700;flex:none">${f.level==='error'?'✕':'!'}</span>
+    <span style="font-size:12.5px">${esc(f.msg)}</span></div>`;
+  dialog({title:errs.length?'The file reads, but its plan does not hold together':'The file reads — two or three things worth a look',
+    html:`<p>${built?'The cards are on the bench and have been run. ':''}These are about the file's <b>plan</b> rather than its chemistry, and nothing has been changed: a construction file is a record, and a plausible repair applied for you is how a wrong number becomes a permanent one.</p>
+      ${errs.map(row).join('')}${warns.map(row).join('')}
+      <div class="tips" style="font-size:12px"><div>These are C6's own structural checks, each of which was written against a fault found in a real repository. They say nothing about whether the chemistry works — a primer that does not anneal, or a fragment number that keeps the wrong piece, still fails on the bench.</div></div>`,
+    actions:[{label:'OK',value:'x',primary:true}]});
+}
 /* Steps with their slots filled in, products referred to by position because the real step ids
    do not exist yet. Inside a factory, env.input maps a name to one of its inputs. */
 function cfWire(recs,env){
@@ -5885,15 +7035,19 @@ async function cfImport(text){
   if(card.steps.length>1)card.pipeName=(last&&(last.product||(last.products||[])[0]))||'Construction file';
   selectObj(card.id);renderAll();persistWB();
   runCard(card);
+  const found=cfFindings(text,parsed);
   const bad=card.steps.filter(x=>x.error).length;
+  if(found.length)setTimeout(()=>cfFindingsDialog(found,true),bad?1200:600);
   toast(bad?`Built ${card.steps.length} step${card.steps.length===1?'':'s'}${names.length?' and '+names.length+' factory'+(names.length===1?'':'s'):''}, but the run stopped — see the card`
     :`Built and ran ${card.steps.length} step${card.steps.length===1?'':'s'}${names.length?' and saved '+names.length+' factory'+(names.length===1?'':'s'):''}`,4200);
 }
 function cfError(e,text){
   const rows=String(text||'').replace(/\r\n?/g,'\n').split('\n');
   const raw=e.raw||(e.line?(rows[e.line-1]||'').trim():'');
+  const legacy=cfDialect(text)==='legacy';
   dialog({title:'That construction file could not be built',
     html:`<p>${e.line?`<b>Line ${e.line}.</b> `:''}${esc(e.msg||'Something in the file could not be read.')}</p>
+      ${legacy?`<div class="tips" style="font-size:12px"><div><b>This file is written in the older construction-file style</b> — "pcr PAB2F, PAB2R on pAPAP3   (10045 bp, back_C)" — which predates the published format this app reads. That is not a fault in the file: it is simply older than the standard, and nothing here can read it as it stands. Rewrite the steps one per line, tab-separated, each ending in a name for what it makes.</div></div>`:''}
       ${raw?`<div class="seqpre" style="max-height:120px;white-space:pre-wrap">${esc(raw)}</div>`:''}
       <div class="tips" style="font-size:12px"><div>A file is a step per line — <b>PCR</b>, <b>Digest</b>, <b>GoldenGate</b>, <b>Gibson</b>, <b>Ligate</b>, <b>SOE</b> or <b>PCA</b> — each ending in a name for what it makes, and then every sequence it uses declared as <b>oligo</b>, <b>dsDNA</b> or <b>plasmid</b> with its name and bases. Fields are separated by tabs or spaces. Export one from any card to see the shape.</div></div>`,
     actions:[{label:'OK',value:'x',primary:true}]});
@@ -6259,6 +7413,8 @@ function renderLib(){
     h+=['pcr','digest','goldengate','gibson','ligate','soe','pca','transform'].filter(t=>!q||EXP_META[t].label.toLowerCase().includes(q)).map(t=>`<div class="lib-item" data-kind="exp" data-id="${t}" tabindex="0" role="button" aria-label="${esc(EXP_META[t].label)} experiment"><span class="grip" aria-hidden="true">⋮⋮</span><span class="gi" style="width:34px;height:26px;display:grid;place-items:center;color:var(--accent)">${EXP_META[t].ic}</span><div class="li-main"><div class="li-name">${esc(EXP_META[t].label)}</div><div class="li-meta">${esc(EXP_META[t].sub)}</div></div></div>`).join('');
     h+=`<div class="lib-sec">Reverse engineering</div><div class="lib-note">Drop in the strand you want to end up with, plus any inputs the design has to use. Running it builds the experiment card that would make it.</div>`;
     h+=REV_TYPES.filter(t=>!q||EXP_META[t].label.toLowerCase().includes(q)).map(t=>`<div class="lib-item" data-kind="exp" data-id="${t}" tabindex="0" role="button" aria-label="${esc(EXP_META[t].label)}"><span class="grip" aria-hidden="true">⋮⋮</span><span class="gi" style="width:34px;height:26px;display:grid;place-items:center;color:var(--accent)">${EXP_META[t].ic}</span><div class="li-main"><div class="li-name">${esc(EXP_META[t].label)}</div><div class="li-meta">${esc(EXP_META[t].sub)}</div></div></div>`).join('');
+    h+=`<div class="lib-sec">Design and checking</div><div class="lib-note">Oligos to order, a gene recoded, a plasmid mutated, and the two questions a finished construct raises. These work something out rather than run a reaction: drop the sequences in, press <b>Run</b>, and whatever they design lands on the bench beside the card.</div>`;
+    h+=DES_TYPES.filter(t=>!q||EXP_META[t].label.toLowerCase().includes(q)||EXP_META[t].sub.toLowerCase().includes(q)).map(t=>`<div class="lib-item" data-kind="comp" data-id="${t}" tabindex="0" role="button" aria-label="${esc(EXP_META[t].label)}"><span class="grip" aria-hidden="true">⋮⋮</span><span class="gi" style="width:34px;height:26px;display:grid;place-items:center;color:var(--accent)">${EXP_META[t].ic}</span><div class="li-main"><div class="li-name">${esc(EXP_META[t].label)}</div><div class="li-meta">${esc(EXP_META[t].sub)}</div></div></div>`).join('');
     h+=`<div class="lib-sec">Saved experiments <span>${S.lib.experiments.length}</span></div><div class="lib-act"><button class="exp-addfrag" data-newfold="experiments">+ Folder</button></div>`;
     const expRow=p=>`<div class="lib-item${S.sel.lib&&S.sel.lib.kind==='savedexp'&&S.sel.lib.id===p.id?' on':''}" data-kind="savedexp" data-id="${esc(p.id)}" data-ord="experiments" data-fold="${esc(p.folder||'')}" tabindex="0" role="button"><span class="grip" aria-hidden="true">⋮⋮</span><span class="gi" style="width:34px;height:26px;display:grid;place-items:center;color:var(--accent)">${(EXP_META[savedSteps(p)[0].exp]||{}).ic||''}</span><div class="li-main"><div class="li-name">${esc(p.name)}</div><div class="li-meta">${(d=>d.length>1?`${d.length} steps \u00b7 ${esc((EXP_META[d[0].exp]||{}).label||'')} \u2192`:esc((EXP_META[d[0].exp]||{}).label||''))(savedSteps(p))} \u00b7 ${savedSteps(p).reduce((a,x)=>a+(x.slots||[]).filter(y=>y.fill).length,0)} inputs${esc(savedBit(p))}</div></div><button class="li-add" data-add title="Add to bench"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></button><button class="slot-x" data-delexp="${esc(p.id)}" title="Delete this saved setup">×</button></div>`;
     const me=p=>!q||(p.name||'').toLowerCase().includes(q);
@@ -6568,6 +7724,7 @@ function enzymeInsp(e){const E=ENZYMES[e.enzyme];
   <div style="display:grid;place-items:center;padding:6px 0">${enzymeSprite(e,34)}</div>
   <dl class="kv"><dt>Recognition</dt><dd>${esc(E.rec)}</dd><dt>Overhang</dt><dd>${ovTxt}</dd><dt>Class</dt><dd>${E.iis?'Type IIS':'Type II'}</dd></dl>
   <div class="tips">Drag this onto a strand to digest it${E.iis?", or onto a Golden Gate card's enzyme slot. Type IIS enzymes cut outside their recognition site, leaving defined "+ovTxt+" overhangs for scarless assembly.":'. Type II enzymes cut within their recognition site.'}</div>
+  ${bufPanel(e.enzyme)}
   <label class="lab"><span>Swap enzyme</span><select class="fld" id="enzSel">${DIGEST_ENZ().map(x=>`<option value="${x}"${x===e.enzyme?' selected':''}>${x} (${ENZYMES[x].rec})</option>`).join('')}</select></label>
   <div class="acts"><button class="btn" data-a="dup">Duplicate</button><button class="btn danger" data-a="del">Remove</button></div>`;
 }
@@ -6605,6 +7762,8 @@ function experimentInsp(card){
   ${prod.length?`<div><div class="eyebrow" style="margin-bottom:6px">Products</div><div class="fl">${prod.map(c=>`<button data-prod="${c.id}"><b style="background:var(--accent)"></b><span class="nm">${esc(c.name)}</span><span class="rg">${fmt(c.seq.length)} bp</span></button>`).join('')}</div></div>`:''}
   <div class="acts"><button class="btn ${cardReady(card)?'pri':''}" data-a="run"${cardReady(card)?'':' disabled'}>Run${n>1?' all':''}</button>${holoCanRun(card)?'<button class="btn" data-a="holo" title="See this experiment as a hologram, at the scale of the nucleotides">Simulate</button>':''}${isComp(steps[0]||{})?`${(steps[0]||{}).lastResult&&(S.results||[]).some(r=>r.id===steps[0].lastResult)?'<button class="btn" data-a="result">View last result</button>':''}<button class="btn" data-a="savecomp">Save computation</button>`:cap?'<button class="btn" data-a="savecap">Save factory</button>':`<button class="btn" data-a="save">Save ${n>1?'pipeline':'experiment'}</button>`}</div>
   ${canCap?`<div class="acts"><button class="btn" data-a="makecap" title="Package these ${n} steps as one card whose inputs sit together on the front">Make a factory</button></div>`:''}
+  ${(ns=>ns.length?bufPanelMany(ns):'')(steps.reduce((a,s)=>a.concat(stepEnzNames(s)),[]))}
+  ${pcrPanel(steps)}
   ${isComp(steps[0]||{})?'':`<div><div class="eyebrow" style="margin-bottom:6px">Construction file${n>1?' (all steps)':''}</div><div class="acts"><button class="btn" data-a="cf">Export</button><button class="btn" data-a="cfcopy">Copy</button></div>${cap?'<div class="acts"><button class="btn" data-a="captpl">Export factory template</button><button class="btn" data-a="captplcopy">Copy template</button></div>':''}</div>`}
   <div class="acts">${n===1&&CAN_ADDFRAG.includes(k0)?`<button class="btn" data-a="addfrag">Add ${addSlotWord(steps[0])} slot</button>`:''}${n>1?'<button class="btn" data-a="separate">Separate steps</button>':''}<button class="btn danger" data-a="del">Remove</button></div>`;
 }
@@ -6788,11 +7947,11 @@ const EXP_DESC={
 };
 function libInsp(l){
   if(l.kind==='exp'||l.kind==='comp'){const t=l.id,M=EXP_META[t],d=EXP_DESC[t]||{bio:'',inputs:[]};
-    return `<div><div class="eyebrow">${M.cat==='comp'?'Computation':M.cat==='rev'?'Reverse engineering':'Cloning experiment'}</div><h3>${esc(M.label)}</h3></div>
+    return `<div><div class="eyebrow">${M.des?'Design':M.cat==='comp'?'Computation':M.cat==='rev'?'Reverse engineering':'Cloning experiment'}</div><h3>${esc(M.label)}</h3></div>
     <div style="display:grid;place-items:center;padding:10px 0;color:var(--accent)">${M.ic.replace('stroke-width="2"','stroke-width="2" style="width:44px;height:44px"')}</div>
     <div class="tips">${d.bio}</div>
     <div><div class="eyebrow" style="margin-bottom:6px">Inputs</div><div class="tips" style="font-size:12.5px">${(d.inputs||[]).map(x=>`<div>${x}</div>`).join('')}</div></div>
-    <div><div class="eyebrow" style="margin-bottom:6px">Run</div><div class="tips" style="font-size:12px"><div>${M.cat==='rev'?'Drag the card onto the bench, drop in the target, then press <b>Run</b>. The experiment it designs appears beside it.':'Drag the card onto the bench, fill its slots, then press <b>Run</b>.'}</div></div></div>
+    <div><div class="eyebrow" style="margin-bottom:6px">Run</div><div class="tips" style="font-size:12px"><div>${M.cat==='rev'?'Drag the card onto the bench, drop in the target, then press <b>Run</b>. The experiment it designs appears beside it.':M.des?'Drag the card onto the bench, fill its slots, then press <b>Run</b>. It asks what to design, shows you the result to read, and puts whatever DNA it designed on the bench beside it.':'Drag the card onto the bench, fill its slots, then press <b>Run</b>.'}</div></div></div>
     <div class="acts"><button class="btn pri" data-a="add">Add to bench</button></div>`;}
   if(l.kind==='folder'){const f=folderById(l.id);
     if(!f)return '<div class="tips">This folder was deleted.</div>';
@@ -6810,6 +7969,7 @@ function libInsp(l){
     ${E.custom?`<label class="lab"><span>Name</span><input class="fld" id="enzName" value="${esc(e)}"></label>`:''}
     <dl class="kv"><dt>Recognition</dt><dd>${esc(E.rec)}</dd><dt>Overhang</dt><dd>${ov>0?ov+' nt 5′':ov<0?(-ov)+' nt 3′':'blunt'}</dd><dt>Class</dt><dd>${E.iis?'Type IIS':'Type II'}</dd></dl>
     <div class="tips">Drag onto a strand to run a digest, or into the enzyme slot of a Digest or Golden Gate card. ${E.iis?'Type IIS enzymes cut outside their recognition site, leaving defined overhangs for scarless assembly.':'Type II enzymes cut within their recognition site.'}</div>
+    ${bufPanel(e)}
     <div class="acts"><button class="btn pri" data-a="add">Add to bench</button>${E.custom?'<button class="btn danger" data-a="del">Delete</button>':''}</div>`;}
   if(l.kind==='savedexp'){const p=S.lib.experiments.find(x=>x.id===l.id);if(!p)return '<div class="tips">This saved experiment was deleted.</div>';
     const fdSel=`<label class="lab"><span>Folder</span><select class="fld" id="seFolder">${folderOptions(p.folder,'experiments')}</select></label>`;
@@ -8139,6 +9299,8 @@ Read before you answer. Call bench_overview first, then the readers for whatever
 You can only read. You cannot add, change, move, run or delete anything, and you must never imply you have; when they want something changed, say what to do in the app. You also cannot see the interface, so do not name a button or menu you are not sure of — say where to look instead.
 
 Conventions: positions are zero-based, a feature's end is exclusive, and digest fragments are numbered from zero, as the construction file numbers them. Sequences may hold any IUPAC code and every experiment runs on all of them: a degenerate code is the set of bases it stands for, so R anneals to a T or a C and is cut by a site written with an R. Each step carries a switch, off by default, that instead makes a degenerate code in the user's DNA match only itself, so nothing is cut or joined across it; annealing and complementing are unaffected either way. Nothing is refused for being degenerate.
+
+The app designs as well as simulates. Under Design and checking on the Cloning tab there are cards for standard-assembly oligos (BioBrick RFC[10], BglBrick, MoClo), a junction oligo for SOEing or Gibson, an RBS library, splitting a synthon for PCA or LCA, clearing an enzyme's sites from a gene without changing the protein, back-translating a peptide, EIPCR mutagenesis of a plasmid window, comparing a product against its recorded map, and finding where an oligo binds. Any enzyme shows NEB's buffer chart and a digest shows the buffer that serves all of its enzymes; a PCR card shows the thermocycler programme and polymerase. So do not tell them the app cannot design oligos or pick a buffer.
 
 Two or three sentences for most answers, then stop. Go longer only to walk through a fault or a procedure, and keep to short plain lines. No headings, no markdown, no tables, no sign-offs.
 
@@ -9483,7 +10645,10 @@ function sbCheck(text){
   out.declared=Object.keys(parsed.seqs).map(k=>{const s=parsed.seqs[k];
     return {name:s.name,kind:s.kind,bp:cleanSeq(s.seq||'').length,
       circular:!!s.circular}});
+  out.findings=cfFindings(text,parsed).map(f=>({level:f.level,about:f.code,step:f.step,says:f.msg}));
   out.note='Structure, names and wiring are sound and the importer would accept this file. '
+    +(out.findings.length?'There are '+out.findings.length+' structural findings about the plan in `findings` — a product nothing uses, a step out of order, or a name too long for a tube. Read them and fix the cause. '
+      :'There are no structural findings about the plan either. ')
     +(out.endsOnTransform?'':'It does not end on a Transform line. ')
     +'This check does not run the chemistry: a primer that does not anneal, or a fragment number that keeps the wrong piece, still fails on the bench. Reason about those yourself.';
   return out;
